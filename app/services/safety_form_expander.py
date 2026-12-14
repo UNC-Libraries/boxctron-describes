@@ -10,6 +10,7 @@ from typing import Any, Dict
 
 SAFETY_FORM_KEY_MAP: Dict[str, str] = {
     "people": "people_visible",
+    "faces": "human_face_prominence",
     "demog": "demographics_described",
     "misid_risk": "misidentification_risk_people",
     "minors": "minors_present",
@@ -141,6 +142,7 @@ IMAGE_QUALITY_VALUE_MAP: Dict[str, str] = {
 # Map each short key to its value expansion map
 _FIELD_VALUE_MAPS: Dict[str, Dict[str, str]] = {
     "people": BINARY_UNKNOWN_VALUE_MAP,
+    "faces": TEXT_PRESENT_VALUE_MAP,
     "demog": BINARY_VALUE_MAP,
     "misid_risk": RISK_VALUE_MAP,
     "minors": BINARY_UNKNOWN_VALUE_MAP,
@@ -168,9 +170,13 @@ def _fill_conditional_defaults(short_form: Dict[str, Any]) -> Dict[str, Any]:
     are deterministically implied by a parent field value.
 
     - When people == "N": demog, misid_risk, minors, named_indiv default to N/L/N/N
+    - When people == "N" or "U": faces defaults to "N"
     - When text_chars.present == "N": type, legib, sensitiv default to "NA"
     """
     form = dict(short_form)
+
+    if form.get("people") in ("N", "U"):
+        form.setdefault("faces", "N")
 
     if form.get("people") == "N":
         form.setdefault("demog", "N")

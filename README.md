@@ -190,6 +190,23 @@ curl -X POST "http://localhost:8000/api/v1/describe/uri" \
   }'
 ```
 
+### Human Face Prominence
+
+Responses include `result.safety_assessment.human_face_prominence`:
+
+| Value | Meaning | Raw risk weight |
+| --- | --- | --- |
+| `NONE` | No human face depicted or confidently established | 0 |
+| `INCIDENTAL` | Faces are small, peripheral, or secondary | 1 |
+| `SIGNIFICANT` | One or more faces are a substantial visual focus | 2 |
+
+Positive values require `people_visible = YES`. Human depictions in artwork and
+portraits within documents count; animal faces and face-like patterns do not.
+Prominence depends on composition, size, and placement, not face count or identity.
+This field helps prioritize descriptive-metadata review, not identify or track people.
+The LLM uses `faces` with `N`/`INC`/`SIG`, omitting it when people are absent or
+uncertain; the application expands omitted values to `NONE` in those cases.
+
 ## Running Tests
 
 ```bash

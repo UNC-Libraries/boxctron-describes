@@ -63,6 +63,7 @@ def mock_llm_responses():
                 "ALT_TEXT": "A short description.",
                 "SAF": {
                     "people": "Y",
+                    "faces": "SIG",
                     "demog": "N",
                     "misid_risk": "L",
                     "minors": "N",
@@ -160,6 +161,7 @@ def test_integration_upload_real_image(client, blurry_owl_data, mock_llm_respons
     # Verify safety assessment was processed
     safety = result_data["safety_assessment"]
     assert safety["people_visible"] == "YES"
+    assert safety["human_face_prominence"] == "SIGNIFICANT"
     assert safety["risk_score"] is not None
     assert safety["inconsistency_count"] is not None
     assert isinstance(safety["risk_score"], int)
@@ -510,6 +512,7 @@ def test_integration_all_safety_and_review_fields_populated_with_positive_values
                 "ALT_TEXT": "Crowd at a rally holding signs.",
                 "SAF": {
                     "people": "Y",
+                    "faces": "SIG",
                     "demog": "Y",
                     "misid_risk": "M",
                     "minors": "Y",

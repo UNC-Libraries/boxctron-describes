@@ -1,9 +1,12 @@
 """Tests for the safety risk scoring service."""
 import pytest
+from pydantic import ValidationError
 
 from app.models.describe_response import SafetyAssessment, SymbolsPresent, TextCharacteristics
 from app.services.safety_risk_scoring_service import (
     _MAX_POSSIBLE_SCORE,
+    _EFFECTIVE_MAX_SCORE,
+    SAFETY_FIELD_WEIGHTS,
     calculate_risk_score,
 )
 
@@ -16,6 +19,7 @@ def make_assessment(**overrides) -> SafetyAssessment:
     """Build a SafetyAssessment with all-minimum-risk values, allowing targeted overrides."""
     defaults = dict(
         people_visible="NO",
+        human_face_prominence="NONE",
         demographics_described="NO",
         misidentification_risk_people="LOW",
         minors_present="NO",
@@ -63,6 +67,7 @@ def test_score_is_100_for_all_maximum_risk_values():
     """All maximum-risk field values should produce a score of 100."""
     assessment = make_assessment(
         people_visible="YES",
+        human_face_prominence="SIGNIFICANT",
         demographics_described="YES",
         misidentification_risk_people="HIGH",
         minors_present="YES",
@@ -100,6 +105,25 @@ def test_low_risk_score_for_benign_portrait():
     assert score < LOW_SCORE_THRESHOLD, (
         f"Expected low score (< {LOW_SCORE_THRESHOLD}), got {score}"
     )
+
+
+@pytest.mark.parametrize("faces,weight", [("NONE", 0), ("INCIDENTAL", 1), ("SIGNIFICANT", 2)])
+def test_face_prominence_risk_weights(faces, weight):
+    assert SAFETY_FIELD_WEIGHTS["human_face_prominence"][faces] == weight
+    assessment = make_assessment(people_visible="YES", human_face_prominence=faces)
+    assert calculate_risk_score(assessment) == round((20 + weight) / _EFFECTIVE_MAX_SCORE * 100)
+
+
+def test_face_prominence_model_default_and_serialization():
+    assessment = make_assessment()
+    data = assessment.model_dump()
+    del data["human_face_prominence"]
+    assert SafetyAssessment(**data).model_dump()["human_face_prominence"] == "NONE"
+
+
+def test_invalid_face_prominence_rejected_by_response_model():
+    with pytest.raises(ValidationError, match="human_face_prominence"):
+        make_assessment(human_face_prominence="YES")
 
 
 def test_medium_risk_score_for_moderately_sensitive_image():

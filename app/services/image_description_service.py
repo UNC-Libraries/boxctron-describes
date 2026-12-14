@@ -230,6 +230,10 @@ class ImageDescriptionService:
                                     "type": "string",
                                     "enum": ["Y", "N"]
                                 },
+                                "faces": {
+                                    "type": "string",
+                                    "enum": ["N", "INC", "SIG"]
+                                },
                                 "demog": {
                                     "type": "string",
                                     "enum": ["Y", "N"]
@@ -373,6 +377,12 @@ class ImageDescriptionService:
         for field in always_required:
             if field not in safety_form:
                 raise ValueError(f"Missing required safety assessment field: {field}")
+
+        # Faces are required when human presence is confirmed; contradictions
+        # are counted downstream rather than triggering regeneration here.
+        if safety_form.get("people") == "Y":
+            if "faces" not in safety_form:
+                raise ValueError("Missing required safety assessment field: faces")
 
         # demog/misid_risk/minors/named_indiv are only required when people != "N"
         if safety_form.get("people") != "N":

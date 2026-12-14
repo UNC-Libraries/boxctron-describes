@@ -87,6 +87,11 @@ class SafetyAssessment(BaseModel):
         description="Whether people are visible in the image"
     )
 
+    human_face_prominence: Literal["NONE", "INCIDENTAL", "SIGNIFICANT"] = Field(
+        "NONE",
+        description="Visual prominence of depicted human faces, including artwork: NONE if absent or unconfirmed, INCIDENTAL if secondary, SIGNIFICANT if a substantial visual focus. Positive values require people_visible=YES; not an identity or inherent-risk judgment."
+    )
+
     demographics_described: Literal["YES", "NO"] = Field(
         ...,
         description="Whether demographics are described"
@@ -369,6 +374,7 @@ class DescribeResponse(BaseModel):
                     "transcript": "",
                     "safety_assessment": {
                         "people_visible": "NO",
+                        "human_face_prominence": "NONE",
                         "demographics_described": "NO",
                         "misidentification_risk_people": "LOW",
                         "minors_present": "NO",

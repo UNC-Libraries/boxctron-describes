@@ -152,15 +152,49 @@ async def test_transcribe_result_replaces_first_pass(
         text_present="SIGNIFICANT", legibility="DIFFICULT"
     )
     mock_transcribe_service.generate_description.return_value = _make_transcribe_result()
+    mock_desc_service.generate_description.return_value["SAFETY_ASSESSMENT_FORM"].update(
+        people_visible="YES", human_face_prominence="INCIDENTAL"
+    )
+    mock_transcribe_service.generate_description.return_value["SAFETY_ASSESSMENT_FORM"].update(
+        people_visible="YES", human_face_prominence="SIGNIFICANT"
+    )
 
     workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service, mock_transcribe_service)
     result = await workflow.process_image(Path("/tmp/img.jpg"), "img.jpg", "image/jpeg")
 
     assert result.transcript == "Transcribed text from second pass"
     assert result.full_description == "Better description from transcribe model"
+    assert result.safety_assessment.human_face_prominence == "SIGNIFICANT"
     assert result.safety_assessment.transcript_statistics.legible_word_count == 5
     assert result.safety_assessment.transcript_statistics.illegible_segment_count == 0
     assert result.safety_assessment.full_description_transcript_statistics.legible_word_count == 2
+
+
+@pytest.mark.parametrize("faces", ["NONE", "INCIDENTAL", "SIGNIFICANT"])
+def test_face_prominence_preserved_in_response(
+    settings, mock_normalizer, mock_desc_service, mock_review_service, faces
+):
+    desc_result = _make_desc_result()
+    desc_result["SAFETY_ASSESSMENT_FORM"].update(people_visible="YES", human_face_prominence=faces)
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service)
+    assessment = workflow._parse_safety_assessment(desc_result)
+    assert assessment.model_dump()["human_face_prominence"] == faces
+    assert assessment.inconsistency_count == 0
+    assert assessment.risk_score > 0
+
+
+@pytest.mark.parametrize("people", ["NO", "UNKNOWN"])
+@pytest.mark.parametrize("faces", ["INCIDENTAL", "SIGNIFICANT"])
+def test_inconsistent_faces_preserved_and_counted(
+    settings, mock_normalizer, mock_desc_service, mock_review_service, people, faces
+):
+    desc_result = _make_desc_result()
+    desc_result["SAFETY_ASSESSMENT_FORM"].update(people_visible=people, human_face_prominence=faces)
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service)
+    assessment = workflow._parse_safety_assessment(desc_result)
+    assert assessment.human_face_prominence == faces
+    assert assessment.inconsistency_count == 1
+    mock_desc_service.generate_description.assert_not_called()
 
 
 @pytest.mark.parametrize(
