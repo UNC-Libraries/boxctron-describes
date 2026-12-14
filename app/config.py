@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     # LiteLLM Configuration
     litellm_full_desc_model: str = "azure/gpt-4o"
     litellm_full_desc_base_model: Optional[str] = None  # Canonical model name when MODEL is a custom Azure deployment
+    litellm_full_desc_api_base: Optional[str] = None
+    litellm_full_desc_api_key: Optional[str] = None
     litellm_full_desc_temperature: float = 0.7
     litellm_full_desc_max_tokens: int = 1000
     litellm_full_desc_reasoning_effort: str = "low"
