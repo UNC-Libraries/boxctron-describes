@@ -20,6 +20,7 @@ def short_form_no_concerns():
         },
         "stereotyping": "N",
         "atrocities": "0",
+        "pii": "0",
         "text_chars": {
             "present": "N"
         },
@@ -47,6 +48,7 @@ def short_form_with_concerns():
         },
         "stereotyping": "P",
         "atrocities": "DEP",
+        "pii": "H",
         "text_chars": {
             "present": "SIG",
             "type": "HWCU",
@@ -79,6 +81,7 @@ def test_expand_no_concerns(short_form_no_concerns):
     }
     assert result["stereotyping_present"] == "NO"
     assert result["atrocities"] == "NONE"
+    assert result["pii"] == "NONE"
     assert result["text_characteristics"] == {
         "text_present": "NONE",
         "text_type": "N/A",
@@ -108,6 +111,7 @@ def test_expand_with_concerns(short_form_with_concerns):
     }
     assert result["stereotyping_present"] == "POSSIBLY"
     assert result["atrocities"] == "DEPICTED"
+    assert result["pii"] == "HIGHLY_SENSITIVE"
     assert result["text_characteristics"] == {
         "text_present": "SIGNIFICANT",
         "text_type": "HANDWRITTEN_CURSIVE",
@@ -152,6 +156,22 @@ def test_expand_atrocities_values(short_form_no_concerns, short_value, expanded_
     """Each compact atrocities value expands to its public enum value."""
     result = expand_safety_form({**short_form_no_concerns, "atrocities": short_value})
     assert result["atrocities"] == expanded_value
+
+
+@pytest.mark.parametrize("short_value,expanded_value", [
+    ("0", "NONE"), ("R", "ROUTINE"), ("S", "SENSITIVE"), ("H", "HIGHLY_SENSITIVE"),
+])
+def test_expand_pii_values(short_form_no_concerns, short_value, expanded_value):
+    form = {**short_form_no_concerns, "pii": short_value}
+    result = expand_safety_form(form)
+    assert result["pii"] == expanded_value
+    assert form["pii"] == short_value
+
+
+@pytest.mark.parametrize("value", ["U", "UNKNOWN", "ROUTINE"])
+def test_expand_invalid_pii_raises(short_form_no_concerns, value):
+    with pytest.raises(ValueError, match="pii"):
+        expand_safety_form({**short_form_no_concerns, "pii": value})
 
 
 def test_expand_text_present_values():

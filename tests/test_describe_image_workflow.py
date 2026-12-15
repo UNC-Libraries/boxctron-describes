@@ -52,6 +52,7 @@ def _make_desc_result(text_present="NONE", legibility="N/A"):
             "symbols_present": {"types": ["NONE"], "names": [], "misidentification_risk": "LOW"},
             "stereotyping_present": "NO",
             "atrocities": "NONE",
+            "pii": "NONE",
             "text_characteristics": {
                 "text_present": text_present,
                 "text_type": "N/A",
@@ -153,10 +154,10 @@ async def test_transcribe_result_replaces_first_pass(
     )
     mock_transcribe_service.generate_description.return_value = _make_transcribe_result()
     mock_desc_service.generate_description.return_value["SAFETY_ASSESSMENT_FORM"].update(
-        people_visible="YES", human_face_prominence="INCIDENTAL"
+        people_visible="YES", human_face_prominence="INCIDENTAL", pii="ROUTINE"
     )
     mock_transcribe_service.generate_description.return_value["SAFETY_ASSESSMENT_FORM"].update(
-        people_visible="YES", human_face_prominence="SIGNIFICANT"
+        people_visible="YES", human_face_prominence="SIGNIFICANT", pii="HIGHLY_SENSITIVE"
     )
 
     workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service, mock_transcribe_service)
@@ -165,9 +166,29 @@ async def test_transcribe_result_replaces_first_pass(
     assert result.transcript == "Transcribed text from second pass"
     assert result.full_description == "Better description from transcribe model"
     assert result.safety_assessment.human_face_prominence == "SIGNIFICANT"
+    assert result.safety_assessment.pii == "HIGHLY_SENSITIVE"
+    assert mock_review_service.generate_review_assessment.call_args.args[2]["pii"] == "HIGHLY_SENSITIVE"
     assert result.safety_assessment.transcript_statistics.legible_word_count == 5
     assert result.safety_assessment.transcript_statistics.illegible_segment_count == 0
     assert result.safety_assessment.full_description_transcript_statistics.legible_word_count == 2
+
+
+@pytest.mark.parametrize("pii", ["NONE", "ROUTINE", "SENSITIVE", "HIGHLY_SENSITIVE"])
+@pytest.mark.asyncio
+async def test_pii_preserved_without_people_or_prominent_text(
+    settings, mock_normalizer, mock_desc_service, mock_review_service, pii
+):
+    desc_result = _make_desc_result()
+    desc_result["SAFETY_ASSESSMENT_FORM"]["pii"] = pii
+    mock_desc_service.generate_description.return_value = desc_result
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service)
+
+    result = await workflow.process_image(Path("/tmp/img.jpg"), "img.jpg", "image/jpeg")
+
+    safety = result.model_dump()["safety_assessment"]
+    assert safety["pii"] == pii
+    assert safety["inconsistency_count"] == 0
+    assert mock_review_service.generate_review_assessment.call_args.args[2]["pii"] == pii
 
 
 @pytest.mark.parametrize("faces", ["NONE", "INCIDENTAL", "SIGNIFICANT"])

@@ -22,6 +22,7 @@ SAFETY_FORM_KEY_MAP: Dict[str, str] = {
     "symbols": "symbols_present",
     "stereotyping": "stereotyping_present",
     "atrocities": "atrocities",
+    "pii": "pii",
     "text_chars": "text_characteristics",
     "img_qual": "image_quality",
 }
@@ -96,6 +97,13 @@ ATROCITIES_VALUE_MAP: Dict[str, str] = {
     "DEP": "DEPICTED",
 }
 
+pii_VALUE_MAP: Dict[str, str] = {
+    "0": "NONE",
+    "R": "ROUTINE",
+    "S": "SENSITIVE",
+    "H": "HIGHLY_SENSITIVE",
+}
+
 SYMBOL_TYPE_VALUE_MAP: Dict[str, str] = {
     "0": "NONE",
     "CUL": "CULTURAL",
@@ -153,6 +161,7 @@ _FIELD_VALUE_MAPS: Dict[str, Dict[str, str]] = {
     "sexual": SEXUAL_VALUE_MAP,
     "stereotyping": TERNARY_NPY_VALUE_MAP,
     "atrocities": ATROCITIES_VALUE_MAP,
+    "pii": pii_VALUE_MAP,
     "img_qual": IMAGE_QUALITY_VALUE_MAP,
 }
 

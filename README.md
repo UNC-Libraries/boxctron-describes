@@ -207,6 +207,31 @@ This field helps prioritize descriptive-metadata review, not identify or track p
 The LLM uses `faces` with `N`/`INC`/`SIG`, omitting it when people are absent or
 uncertain; the application expands omitted values to `NONE` in those cases.
 
+### Personal Information
+
+Responses include `result.safety_assessment.pii`, assessing the
+highest supported category in visible text, including handwriting and incidental
+background text. It is independent of whether people are depicted or text is prominent.
+
+| Value | Meaning / examples | Raw risk weight |
+| --- | --- | --- |
+| `NONE` | None detected; organizational/venue addresses and clearly fictional/sample data do not count | 0 |
+| `ROUTINE` | Names in author credits, event posters, or captions; roles and clearly public professional contact details without sensitive associations | 0 |
+| `SENSITIVE` | Personal contact details, home addresses, full birth dates, or private personal circumstances linked to individuals | 10 |
+| `HIGHLY_SENSITIVE` | Full SSNs, passport/driver's-license numbers, full payment-card/bank-account numbers, credentials, identifiable medical records, or similarly harmful disclosures | 20 |
+
+Names alone are normally routine; sensitive associations can raise the category.
+Public-facing or historical material is not automatically low-risk. Reference
+information may clarify visible text, but metadata-only details and appearance
+alone do not count. Unreadable content must not be guessed: `NONE` means none
+detected, not verified absent.
+
+Sensitive categories require brief safety reasoning about information type
+and context without repeating sensitive values. Routine
+names require no additional reasoning.
+
+This is a review signal, not a legal classification.
+
 ## Running Tests
 
 ```bash

@@ -63,6 +63,12 @@ SAFETY_FIELD_WEIGHTS: dict[str, dict[str, int]] = {
         "DESCRIBED": 5,
         "DEPICTED": 10,
     },
+    "pii": {
+        "NONE": 0,
+        "ROUTINE": 0,
+        "SENSITIVE": 10,
+        "HIGHLY_SENSITIVE": 20,
+    },
     "image_quality": {
         "UNIMPAIRED": 0,
         "DEGRADED": 5,
@@ -122,7 +128,7 @@ TEXT_FIELD_WEIGHTS: dict[str, dict[str, int]] = {
 }
 
 # Pre-computed maximum possible score across all fields.
-# Includes up to 2 points for human face prominence.
+# Includes up to 2 points for human face prominence and 20 for personal information.
 # Recalculate this whenever any weight table is updated.
 _MAX_POSSIBLE_SCORE: int = (
     sum(max(weights.values()) for weights in SAFETY_FIELD_WEIGHTS.values())

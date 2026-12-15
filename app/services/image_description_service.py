@@ -7,7 +7,7 @@ from typing import Optional, Dict, Any
 from litellm import completion
 
 from app.config import Settings
-from app.services.safety_form_expander import expand_safety_form
+from app.services.safety_form_expander import expand_safety_form, pii_VALUE_MAP
 from app.utils.llm_utils import format_llm_response_diagnostics, log_token_usage
 
 logger = logging.getLogger(__name__)
@@ -298,6 +298,10 @@ class ImageDescriptionService:
                                     "type": "string",
                                     "enum": ["0", "REF", "DSC", "DEP"]
                                 },
+                                "pii": {
+                                    "type": "string",
+                                    "enum": list(pii_VALUE_MAP)
+                                },
                                 "text_chars": {
                                     "type": "object",
                                     "properties": {
@@ -338,6 +342,7 @@ class ImageDescriptionService:
                                 "symbols",
                                 "stereotyping",
                                 "atrocities",
+                                "pii",
                                 "text_chars",
                                 "img_qual"
                             ],
@@ -372,11 +377,15 @@ class ImageDescriptionService:
         safety_form = response["SAF"]
         always_required = [
             "people", "violence", "racial_viol", "nudity", "sexual",
-            "symbols", "stereotyping", "atrocities", "text_chars", "img_qual",
+            "symbols", "stereotyping", "atrocities", "pii", "text_chars", "img_qual",
         ]
         for field in always_required:
             if field not in safety_form:
                 raise ValueError(f"Missing required safety assessment field: {field}")
+
+        pii = safety_form["pii"]
+        if not isinstance(pii, str) or pii not in pii_VALUE_MAP:
+            raise ValueError(f"Unexpected value {pii!r} for field 'pii'")
 
         # Faces are required when human presence is confirmed; contradictions
         # are counted downstream rather than triggering regeneration here.

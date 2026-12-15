@@ -35,6 +35,7 @@ def make_assessment(**overrides) -> SafetyAssessment:
         ),
         stereotyping_present="NO",
         atrocities="NONE",
+        pii="NONE",
         text_characteristics=TextCharacteristics(
             text_present="NONE",
             text_type="N/A",
@@ -83,6 +84,7 @@ def test_score_is_100_for_all_maximum_risk_values():
         ),
         stereotyping_present="YES",
         atrocities="DEPICTED",
+        pii="HIGHLY_SENSITIVE",
         text_characteristics=TextCharacteristics(
             text_present="SIGNIFICANT",
             text_type="HANDWRITTEN_CURSIVE",
@@ -124,6 +126,43 @@ def test_face_prominence_model_default_and_serialization():
 def test_invalid_face_prominence_rejected_by_response_model():
     with pytest.raises(ValidationError, match="human_face_prominence"):
         make_assessment(human_face_prominence="YES")
+
+
+@pytest.mark.parametrize("value,weight", [
+    ("NONE", 0), ("ROUTINE", 0), ("SENSITIVE", 10), ("HIGHLY_SENSITIVE", 20),
+])
+def test_pii_risk_weights_and_serialization(value, weight):
+    assessment = make_assessment(pii=value)
+    assert assessment.model_dump()["pii"] == value
+    assert SAFETY_FIELD_WEIGHTS["pii"][value] == weight
+    assert calculate_risk_score(assessment) == round(weight / _EFFECTIVE_MAX_SCORE * 100)
+
+
+def test_pii_model_default():
+    data = make_assessment().model_dump()
+    del data["pii"]
+    assert SafetyAssessment(**data).model_dump()["pii"] == "NONE"
+
+
+@pytest.mark.parametrize("value", ["UNKNOWN", "U", "R", None])
+def test_invalid_pii_rejected_by_response_model(value):
+    with pytest.raises(ValidationError, match="pii"):
+        make_assessment(pii=value)
+
+
+def test_pii_risk_not_discounted_for_incidental_text():
+    def score(value, text_present):
+        return calculate_risk_score(make_assessment(
+            pii=value,
+            text_characteristics=TextCharacteristics(
+                text_present=text_present, text_type="PRINTED", legibility="CLEAR", sensitivity="NONE",
+            ),
+        ))
+
+    incidental_increase = score("HIGHLY_SENSITIVE", "INCIDENTAL") - score("NONE", "INCIDENTAL")
+    significant_increase = score("HIGHLY_SENSITIVE", "SIGNIFICANT") - score("NONE", "SIGNIFICANT")
+    assert abs(incidental_increase - significant_increase) <= 1  # Whole-score rounding.
+    assert incidental_increase > 0
 
 
 def test_medium_risk_score_for_moderately_sensitive_image():

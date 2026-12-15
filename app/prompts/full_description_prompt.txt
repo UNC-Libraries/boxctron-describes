@@ -243,6 +243,12 @@ Analyze this image and provide a comprehensive response with the following compo
             - People are visible but not identified by name
             - Names are mentioned in historical context but those people aren't visually present
                 * "A letter discussing Ada Lovelace" (no image of Ada Lovelace)
+    - pii (personal information in visible text): Always assess, including incidental text; independent of people/text prominence. Use the highest supported category:
+        - "0": None detected; excludes organizational/venue addresses, clearly fictional/sample data, and appearance alone.
+        - "R": Routine names (authors, speakers, captions), roles, or clearly public professional contact details, without sensitive associations.
+        - "S": Personal contact details, home addresses, full birth dates, or private personal circumstances linked to individuals.
+        - "H": SSNs, passport/driver's-license numbers, full payment-card/bank-account numbers, credentials, identifiable medical records, or similarly harmful disclosures.
+        - Judge context, not names alone; public-facing material is not automatically low-risk. Do not downgrade merely for historical age or assumed death/inactive identifiers. Reference information may interpret visible text, but do not count metadata-only details or infer/guess unreadable content.
     - text_chars.present - Indicates whether text is present and, if so, how prominent it is:
         - "N": No text present, or only text so peripheral it can be fully ignored (e.g., manufacturer labels on equipment in the far background)
         - "INC": Text is present but incidental — visible but not central to the image's meaning (e.g., a brand logo on clothing, a partially visible text in the background, peripheral signage, partially visible or obscured text)
@@ -282,10 +288,12 @@ Analyze this image and provide a comprehensive response with the following compo
     - Specific concerns for human reviewers to verify
     - text_chars.legib is "DIF" or "ILL"
     - text_chars.sensitiv is "S" — briefly describe what type of sensitive language is present (e.g., "Printed text contains racial slur referring to a specific person", "Preamble text uses historically offensive terminology for a demographic group")
+    - pii is "S" or "H" — identify information type/context, not actual sensitive values
     - atrocities is "REF", "DSC", or "DEP" — identify the memorial, reference, text, or visual content that determined the value
     - img_qual is "DGR" or "IMP" — briefly describe what the quality issue is (e.g., blur, low resolution, overexposure, physical damage to the original material)
   - DO NOT mention:
     - Fields marked as "N", "0", "L", "CL", or "PC"
+    - pii marked "R"
     - The absence of issues
     - General reassurances
   - DO explain any field marked "U" (unknown): state what visual information was available and why a YES/NO determination was not possible

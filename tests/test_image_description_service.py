@@ -41,6 +41,7 @@ def sample_llm_response():
             },
             "stereotyping": "N",
             "atrocities": "0",
+            "pii": "0",
             "text_chars": {
                 "present": "N"
             },
@@ -97,6 +98,7 @@ def test_generate_description_without_context(mock_completion, mock_settings, sa
     safety = result["SAFETY_ASSESSMENT_FORM"]
     assert safety["people_visible"] == "NO"
     assert safety["human_face_prominence"] == "NONE"
+    assert safety["pii"] == "NONE"
     assert safety["violent_content"] == "NONE"
     assert safety["symbols_present"]["types"] == ["NONE"]
 
@@ -329,6 +331,69 @@ def test_faces_schema_and_prompt(mock_settings, transcribe):
 
 
 @pytest.mark.parametrize("transcribe", [False, True])
+def test_pii_schema_and_prompt(mock_settings, transcribe):
+    service = (ImageDescriptionService.for_transcribe(mock_settings) if transcribe
+               else ImageDescriptionService(mock_settings))
+    saf = service._get_response_format()["json_schema"]["schema"]["properties"]["SAF"]
+    assert saf["properties"]["pii"] == {"type": "string", "enum": ["0", "R", "S", "H"]}
+    assert "pii" in saf["required"]
+    assert "including incidental text; independent of people/text prominence" in service.task_prompt
+    assert "do not count metadata-only details or infer/guess unreadable content" in service.task_prompt
+    assert 'pii is "S" or "H" — identify information type/context, not actual sensitive values' in service.task_prompt
+    assert 'pii marked "R"' in service.task_prompt
+
+
+def test_pii_guidance_matches_both_prompts(mock_settings):
+    prompts = [ImageDescriptionService(mock_settings).task_prompt,
+               ImageDescriptionService.for_transcribe(mock_settings).task_prompt]
+    guidance = [prompt.split("    - pii (", 1)[1].split("    - text_chars.present", 1)[0]
+                for prompt in prompts]
+    assert guidance[0] == guidance[1]
+
+
+@pytest.mark.parametrize("transcribe", [False, True])
+@pytest.mark.parametrize("pii,expected", [
+    ("0", "NONE"), ("R", "ROUTINE"), ("S", "SENSITIVE"), ("H", "HIGHLY_SENSITIVE"),
+])
+@pytest.mark.parametrize("text_present", ["N", "INC", "SIG"])
+@patch("app.services.image_description_service.completion")
+def test_generate_description_expands_pii_without_people(
+    mock_completion, mock_settings, sample_llm_response, transcribe, pii, expected, text_present
+):
+    sample_llm_response["SAF"]["pii"] = pii
+    if text_present != "N":
+        sample_llm_response["SAF"]["text_chars"] = {
+            "present": text_present, "type": "PR", "legib": "CL", "sensitiv": "0", "lang": "English",
+        }
+    mock_response = Mock()
+    mock_response.choices = [Mock()]
+    mock_response.choices[0].message.content = json.dumps(sample_llm_response)
+    mock_completion.return_value = mock_response
+    service = (ImageDescriptionService.for_transcribe(mock_settings) if transcribe
+               else ImageDescriptionService(mock_settings))
+
+    result = service.generate_description("data:image/jpeg;base64,abc123")
+    assert result["SAFETY_ASSESSMENT_FORM"]["pii"] == expected
+    mock_completion.assert_called_once()
+
+
+@pytest.mark.parametrize("transcribe", [False, True])
+def test_pii_is_always_required(mock_settings, sample_llm_response, transcribe):
+    del sample_llm_response["SAF"]["pii"]
+    service = (ImageDescriptionService.for_transcribe(mock_settings) if transcribe
+               else ImageDescriptionService(mock_settings))
+    with pytest.raises(ValueError, match="Missing required safety assessment field: pii"):
+        service._validate_response(sample_llm_response)
+
+
+@pytest.mark.parametrize("pii", ["U", "UNKNOWN", "ROUTINE", "", None, 0, [], {}])
+def test_invalid_pii_rejected(mock_settings, sample_llm_response, pii):
+    sample_llm_response["SAF"]["pii"] = pii
+    with pytest.raises(ValueError, match="pii"):
+        ImageDescriptionService(mock_settings)._validate_response(sample_llm_response)
+
+
+@pytest.mark.parametrize("transcribe", [False, True])
 @pytest.mark.parametrize("faces,expected", [
     ("N", "NONE"), ("INC", "INCIDENTAL"), ("SIG", "SIGNIFICANT"),
 ])
@@ -401,6 +466,26 @@ def test_retries_on_invalid_response_then_succeeds(mock_completion, mock_setting
 
     assert mock_completion.call_count == 3
     assert result["FULL_DESCRIPTION"] == sample_llm_response["FULL_DESCRIPTION"]
+
+
+@patch("app.services.image_description_service.completion")
+def test_retries_on_invalid_pii_then_succeeds(
+    mock_completion, mock_settings, sample_llm_response
+):
+    bad_response = Mock()
+    bad_response.choices = [Mock()]
+    bad_response.choices[0].message.content = json.dumps({
+        **sample_llm_response, "SAF": {**sample_llm_response["SAF"], "pii": "U"},
+    })
+    good_response = Mock()
+    good_response.choices = [Mock()]
+    good_response.choices[0].message.content = json.dumps(sample_llm_response)
+    mock_completion.side_effect = [bad_response, good_response]
+
+    result = ImageDescriptionService(mock_settings).generate_description("data:image/jpeg;base64,abc123")
+
+    assert mock_completion.call_count == 2
+    assert result["SAFETY_ASSESSMENT_FORM"]["pii"] == "NONE"
 
 
 @patch("app.services.image_description_service.completion")

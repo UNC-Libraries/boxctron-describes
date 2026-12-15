@@ -79,6 +79,7 @@ def mock_llm_responses():
                     },
                     "stereotyping": "N",
                     "atrocities": "0",
+                    "pii": "0",
                     "text_chars": {
                         "present": "N"
                     },
@@ -162,6 +163,7 @@ def test_integration_upload_real_image(client, blurry_owl_data, mock_llm_respons
     safety = result_data["safety_assessment"]
     assert safety["people_visible"] == "YES"
     assert safety["human_face_prominence"] == "SIGNIFICANT"
+    assert safety["pii"] == "NONE"
     assert safety["risk_score"] is not None
     assert safety["inconsistency_count"] is not None
     assert isinstance(safety["risk_score"], int)
@@ -528,6 +530,7 @@ def test_integration_all_safety_and_review_fields_populated_with_positive_values
                     },
                     "stereotyping": "P",
                     "atrocities": "DEP",
+                    "pii": "H",
                     "text_chars": {
                         "present": "SIG",
                         "type": "HWCU",
@@ -597,6 +600,7 @@ def test_integration_all_safety_and_review_fields_populated_with_positive_values
 
     assert safety["stereotyping_present"] == "POSSIBLY"
     assert safety["atrocities"] == "DEPICTED"
+    assert safety["pii"] == "HIGHLY_SENSITIVE"
     assert isinstance(safety["reasoning"], str)
     assert isinstance(safety["risk_score"], int)
     assert isinstance(safety["inconsistency_count"], int)
@@ -666,6 +670,7 @@ def test_integration_conditional_safety_fields_default_when_omitted(
                     "symbols": {"types": ["0"], "names": [], "misid_risk": "L"},
                     "stereotyping": "N",
                     "atrocities": "0",
+                    "pii": "0",
                     "text_chars": {
                         "present": "N",
                         # type, legib, sensitiv, lang intentionally omitted
@@ -706,6 +711,7 @@ def test_integration_conditional_safety_fields_default_when_omitted(
 
     # ── People is NO — conditional people fields must default ─────────────────
     assert safety["people_visible"] == "NO"
+    assert safety["pii"] == "NONE"
     assert safety["demographics_described"] == "NO"
     assert safety["misidentification_risk_people"] == "LOW"
     assert safety["minors_present"] == "NO"

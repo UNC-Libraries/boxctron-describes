@@ -147,6 +147,17 @@ class SafetyAssessment(BaseModel):
         description="Whether atrocities are referenced, described in text, or visually depicted"
     )
 
+    pii: Literal["NONE", "ROUTINE", "SENSITIVE", "HIGHLY_SENSITIVE"] = Field(
+        "NONE",
+        description=(
+            "Highest supported personal-information category in visible text, including incidental text. "
+            "NONE means none detected, not verified absent; "
+            "ROUTINE covers names and public professional details without sensitive associations; "
+            "SENSITIVE covers private contact details and personal circumstances; HIGHLY_SENSITIVE covers "
+            "high-risk identifiers, financial details, credentials, and identifiable medical records. "
+        )
+    )
+
     text_characteristics: TextCharacteristics = Field(
         ...,
         description="Characteristics of text in the image"
@@ -390,6 +401,7 @@ class DescribeResponse(BaseModel):
                         },
                         "stereotyping_present": "NO",
                         "atrocities": "NONE",
+                        "pii": "NONE",
                         "text_characteristics": {
                             "text_present": "NONE",
                             "text_type": "N/A",

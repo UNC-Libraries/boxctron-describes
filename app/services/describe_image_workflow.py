@@ -233,6 +233,7 @@ class DescribeImageWorkflow:
             ),
             stereotyping_present=safety_form.get("stereotyping_present", "UNKNOWN"),
             atrocities=safety_form.get("atrocities", "NONE"),
+            pii=safety_form.get("pii", "NONE"),
             text_characteristics=TextCharacteristics(
                 text_present=safety_form.get("text_characteristics", {}).get("text_present", "UNKNOWN"),
                 text_type=safety_form.get("text_characteristics", {}).get("text_type", "N/A"),
