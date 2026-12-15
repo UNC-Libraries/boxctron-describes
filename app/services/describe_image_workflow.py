@@ -218,6 +218,7 @@ class DescribeImageWorkflow:
         assessment = SafetyAssessment(
             people_visible=safety_form.get("people_visible", "UNKNOWN"),
             human_face_prominence=safety_form.get("human_face_prominence", "NONE"),
+            body_difference_context=safety_form.get("body_difference_context", "NONE"),
             demographics_described=safety_form.get("demographics_described", "UNKNOWN"),
             misidentification_risk_people=safety_form.get("misidentification_risk_people", "UNKNOWN"),
             minors_present=safety_form.get("minors_present", "UNKNOWN"),

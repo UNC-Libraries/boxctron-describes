@@ -92,6 +92,15 @@ class SafetyAssessment(BaseModel):
         description="Visual prominence of depicted human faces, including artwork: NONE if absent or unconfirmed, INCIDENTAL if secondary, SIGNIFICANT if a substantial visual focus. Positive values require people_visible=YES; not an identity or inherent-risk judgment."
     )
 
+    body_difference_context: Literal["NONE", "PRESENT"] = Field(
+        "NONE",
+        description=(
+            "Bodily difference relevant to respectful description of a depicted person, including artwork. "
+            "PRESENT requires visible evidence or explicit image-text/reference support for that person; "
+            "NONE means no supported context identified."
+        )
+    )
+
     demographics_described: Literal["YES", "NO"] = Field(
         ...,
         description="Whether demographics are described"
@@ -386,6 +395,7 @@ class DescribeResponse(BaseModel):
                     "safety_assessment": {
                         "people_visible": "NO",
                         "human_face_prominence": "NONE",
+                        "body_difference_context": "NONE",
                         "demographics_described": "NO",
                         "misidentification_risk_people": "LOW",
                         "minors_present": "NO",

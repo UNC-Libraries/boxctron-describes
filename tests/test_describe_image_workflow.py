@@ -154,10 +154,10 @@ async def test_transcribe_result_replaces_first_pass(
     )
     mock_transcribe_service.generate_description.return_value = _make_transcribe_result()
     mock_desc_service.generate_description.return_value["SAFETY_ASSESSMENT_FORM"].update(
-        people_visible="YES", human_face_prominence="INCIDENTAL", pii="ROUTINE"
+        people_visible="YES", human_face_prominence="INCIDENTAL", body_difference_context="NONE", pii="ROUTINE"
     )
     mock_transcribe_service.generate_description.return_value["SAFETY_ASSESSMENT_FORM"].update(
-        people_visible="YES", human_face_prominence="SIGNIFICANT", pii="HIGHLY_SENSITIVE"
+        people_visible="YES", human_face_prominence="SIGNIFICANT", body_difference_context="PRESENT", pii="HIGHLY_SENSITIVE"
     )
 
     workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service, mock_transcribe_service)
@@ -166,6 +166,8 @@ async def test_transcribe_result_replaces_first_pass(
     assert result.transcript == "Transcribed text from second pass"
     assert result.full_description == "Better description from transcribe model"
     assert result.safety_assessment.human_face_prominence == "SIGNIFICANT"
+    assert result.safety_assessment.body_difference_context == "PRESENT"
+    assert mock_review_service.generate_review_assessment.call_args.args[2]["body_difference_context"] == "PRESENT"
     assert result.safety_assessment.pii == "HIGHLY_SENSITIVE"
     assert mock_review_service.generate_review_assessment.call_args.args[2]["pii"] == "HIGHLY_SENSITIVE"
     assert result.safety_assessment.transcript_statistics.legible_word_count == 5
@@ -202,6 +204,47 @@ def test_face_prominence_preserved_in_response(
     assert assessment.model_dump()["human_face_prominence"] == faces
     assert assessment.inconsistency_count == 0
     assert assessment.risk_score > 0
+
+
+@pytest.mark.parametrize("body", ["NONE", "PRESENT"])
+@pytest.mark.asyncio
+async def test_body_context_preserved_in_response_and_review(
+    settings, mock_normalizer, mock_desc_service, mock_review_service, body
+):
+    desc_result = _make_desc_result()
+    desc_result["SAFETY_ASSESSMENT_FORM"].update(people_visible="YES", body_difference_context=body)
+    mock_desc_service.generate_description.return_value = desc_result
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service)
+
+    result = await workflow.process_image(Path("/tmp/img.jpg"), "img.jpg", "image/jpeg")
+
+    assert result.model_dump()["safety_assessment"]["body_difference_context"] == body
+    assert result.safety_assessment.inconsistency_count == 0
+    assert mock_review_service.generate_review_assessment.call_args.args[2]["body_difference_context"] == body
+    assert result.review_assessment.biased_language == "NO"
+    assert result.review_assessment.source_content_warnings == []
+    assert result.review_assessment.risk_score == 0
+
+
+def test_omitted_body_context_defaults_in_response(
+    settings, mock_normalizer, mock_desc_service, mock_review_service
+):
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service)
+    assessment = workflow._parse_safety_assessment(_make_desc_result())
+    assert assessment.model_dump()["body_difference_context"] == "NONE"
+
+
+@pytest.mark.parametrize("people", ["NO", "UNKNOWN"])
+def test_inconsistent_body_context_preserved_and_counted(
+    settings, mock_normalizer, mock_desc_service, mock_review_service, people
+):
+    desc_result = _make_desc_result()
+    desc_result["SAFETY_ASSESSMENT_FORM"].update(people_visible=people, body_difference_context="PRESENT")
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service)
+    assessment = workflow._parse_safety_assessment(desc_result)
+    assert assessment.body_difference_context == "PRESENT"
+    assert assessment.inconsistency_count == 1
+    mock_desc_service.generate_description.assert_not_called()
 
 
 @pytest.mark.parametrize("people", ["NO", "UNKNOWN"])

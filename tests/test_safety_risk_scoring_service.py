@@ -69,6 +69,7 @@ def test_score_is_100_for_all_maximum_risk_values():
     assessment = make_assessment(
         people_visible="YES",
         human_face_prominence="SIGNIFICANT",
+        body_difference_context="PRESENT",
         demographics_described="YES",
         misidentification_risk_people="HIGH",
         minors_present="YES",
@@ -126,6 +127,26 @@ def test_face_prominence_model_default_and_serialization():
 def test_invalid_face_prominence_rejected_by_response_model():
     with pytest.raises(ValidationError, match="human_face_prominence"):
         make_assessment(human_face_prominence="YES")
+
+
+@pytest.mark.parametrize("body,weight", [("NONE", 0), ("PRESENT", 4)])
+def test_body_context_risk_weights_and_serialization(body, weight):
+    assessment = make_assessment(people_visible="YES", body_difference_context=body)
+    assert assessment.model_dump()["body_difference_context"] == body
+    assert SAFETY_FIELD_WEIGHTS["body_difference_context"][body] == weight
+    assert calculate_risk_score(assessment) == round((20 + weight) / _EFFECTIVE_MAX_SCORE * 100)
+
+
+def test_body_context_model_default():
+    data = make_assessment().model_dump()
+    del data["body_difference_context"]
+    assert SafetyAssessment(**data).model_dump()["body_difference_context"] == "NONE"
+
+
+@pytest.mark.parametrize("body", ["0", "P", "INVALID", None])
+def test_invalid_body_context_rejected_by_response_model(body):
+    with pytest.raises(ValidationError, match="body_difference_context"):
+        make_assessment(body_difference_context=body)
 
 
 @pytest.mark.parametrize("value,weight", [

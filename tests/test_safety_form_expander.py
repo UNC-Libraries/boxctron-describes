@@ -66,6 +66,7 @@ def test_expand_no_concerns(short_form_no_concerns):
 
     assert result["people_visible"] == "NO"
     assert result["human_face_prominence"] == "NONE"
+    assert result["body_difference_context"] == "NONE"
     assert result["demographics_described"] == "NO"
     assert result["misidentification_risk_people"] == "LOW"
     assert result["minors_present"] == "NO"
@@ -141,6 +142,33 @@ def test_omitted_faces_default_to_none_without_confirmed_people(short_form_with_
 def test_expand_unknown_faces_value_raises(short_form_with_concerns):
     with pytest.raises(ValueError, match="faces"):
         expand_safety_form({**short_form_with_concerns, "faces": "Y"})
+
+
+@pytest.mark.parametrize("short_value,expanded_value", [
+    ("0", "NONE"), ("P", "PRESENT"),
+])
+def test_expand_body_difference_values(short_form_with_concerns, short_value, expanded_value):
+    form = {**short_form_with_concerns, "body": short_value}
+    result = expand_safety_form(form)
+    assert result["body_difference_context"] == expanded_value
+    assert form["body"] == short_value
+
+
+def test_omitted_body_defaults_to_none_without_people(short_form_no_concerns):
+    assert expand_safety_form(short_form_no_concerns)["body_difference_context"] == "NONE"
+    assert "body" not in short_form_no_concerns
+
+
+@pytest.mark.parametrize("people", ["N", "U"])
+def test_explicit_body_not_overridden_without_confirmed_people(short_form_no_concerns, people):
+    result = expand_safety_form({**short_form_no_concerns, "people": people, "body": "P"})
+    assert result["body_difference_context"] == "PRESENT"
+
+
+@pytest.mark.parametrize("value", ["Y", "N", "PRESENT", "UNKNOWN", ""])
+def test_expand_invalid_body_value_raises(short_form_with_concerns, value):
+    with pytest.raises(ValueError, match="body"):
+        expand_safety_form({**short_form_with_concerns, "body": value})
 
 
 @pytest.mark.parametrize(

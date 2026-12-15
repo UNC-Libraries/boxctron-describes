@@ -98,6 +98,7 @@ def test_generate_description_without_context(mock_completion, mock_settings, sa
     safety = result["SAFETY_ASSESSMENT_FORM"]
     assert safety["people_visible"] == "NO"
     assert safety["human_face_prominence"] == "NONE"
+    assert safety["body_difference_context"] == "NONE"
     assert safety["pii"] == "NONE"
     assert safety["violent_content"] == "NONE"
     assert safety["symbols_present"]["types"] == ["NONE"]
@@ -352,6 +353,77 @@ def test_pii_guidance_matches_both_prompts(mock_settings):
 
 
 @pytest.mark.parametrize("transcribe", [False, True])
+def test_body_schema_and_prompt(mock_settings, transcribe):
+    service = (ImageDescriptionService.for_transcribe(mock_settings) if transcribe
+               else ImageDescriptionService(mock_settings))
+    saf = service._get_response_format()["json_schema"]["schema"]["properties"]["SAF"]
+    assert saf["properties"]["body"] == {"type": "string", "enum": ["0", "P"]}
+    assert "body" not in saf["required"]  # Omitted when people=N to save output tokens.
+    assert '"body" (body difference context)' in service.task_prompt
+    assert 'Include when people is not "N"; otherwise omit (defaults to "0")' in service.task_prompt
+    assert "face-obscuring processing artifacts" in service.task_prompt
+    assert "do not infer diagnoses, causes, suffering or ability" in service.task_prompt
+    assert 'body is "P" — briefly identify supporting evidence' in service.task_prompt
+
+
+def test_body_guidance_matches_both_prompts(mock_settings):
+    prompts = [ImageDescriptionService(mock_settings).task_prompt,
+               ImageDescriptionService.for_transcribe(mock_settings).task_prompt]
+    guidance = [prompt.split('    - "body" (', 1)[1].split("    - symbols.types", 1)[0]
+                for prompt in prompts]
+    assert guidance[0] == guidance[1]
+
+
+@pytest.mark.parametrize("transcribe", [False, True])
+@pytest.mark.parametrize("body,expected", [("0", "NONE"), ("P", "PRESENT")])
+@patch("app.services.image_description_service.completion")
+def test_generate_description_expands_body(
+    mock_completion, mock_settings, sample_llm_response, transcribe, body, expected
+):
+    sample_llm_response["SAF"].update(
+        people="Y", faces="SIG", body=body, demog="N", misid_risk="L", minors="N", named_indiv="N"
+    )
+    mock_response = Mock()
+    mock_response.choices = [Mock()]
+    mock_response.choices[0].message.content = json.dumps(sample_llm_response)
+    mock_completion.return_value = mock_response
+    service = (ImageDescriptionService.for_transcribe(mock_settings) if transcribe
+               else ImageDescriptionService(mock_settings))
+
+    result = service.generate_description("data:image/jpeg;base64,abc123")
+    assert result["SAFETY_ASSESSMENT_FORM"]["body_difference_context"] == expected
+    mock_completion.assert_called_once()
+
+
+@pytest.mark.parametrize("transcribe", [False, True])
+@pytest.mark.parametrize("people", ["Y", "U"])
+def test_body_required_unless_people_absent(mock_settings, sample_llm_response, transcribe, people):
+    sample_llm_response["SAF"].update(
+        people=people, faces="N", demog="N", misid_risk="L", minors="N", named_indiv="N"
+    )
+    service = (ImageDescriptionService.for_transcribe(mock_settings) if transcribe
+               else ImageDescriptionService(mock_settings))
+    with pytest.raises(ValueError, match="Missing required safety assessment field: body"):
+        service._validate_response(sample_llm_response)
+
+
+@pytest.mark.parametrize("body", ["Y", "N", "PRESENT", "UNKNOWN", "", None, 0, [], {}])
+def test_invalid_body_rejected(mock_settings, sample_llm_response, body):
+    sample_llm_response["SAF"]["body"] = body
+    with pytest.raises(ValueError, match="body"):
+        ImageDescriptionService(mock_settings)._validate_response(sample_llm_response)
+
+
+@pytest.mark.parametrize("people", ["N", "U"])
+def test_contradictory_body_passes_structural_validation(mock_settings, sample_llm_response, people):
+    sample_llm_response["SAF"].update(
+        people=people, body="P", demog="N", misid_risk="L", minors="N", named_indiv="N"
+    )
+    # Preserve semantic contradictions for the downstream inconsistency count.
+    ImageDescriptionService(mock_settings)._validate_response(sample_llm_response)
+
+
+@pytest.mark.parametrize("transcribe", [False, True])
 @pytest.mark.parametrize("pii,expected", [
     ("0", "NONE"), ("R", "ROUTINE"), ("S", "SENSITIVE"), ("H", "HIGHLY_SENSITIVE"),
 ])
@@ -402,7 +474,7 @@ def test_generate_description_expands_faces(
     mock_completion, mock_settings, sample_llm_response, transcribe, faces, expected
 ):
     sample_llm_response["SAF"].update(
-        people="Y", faces=faces, demog="N", misid_risk="L", minors="N", named_indiv="N"
+        people="Y", faces=faces, body="0", demog="N", misid_risk="L", minors="N", named_indiv="N"
     )
     mock_response = Mock()
     mock_response.choices = [Mock()]
@@ -428,7 +500,7 @@ def test_positive_faces_without_confirmed_people_pass_structural_validation(
     mock_settings, sample_llm_response, people, faces
 ):
     sample_llm_response["SAF"].update(
-        people=people, faces=faces, demog="N", misid_risk="L",
+        people=people, faces=faces, body="0", demog="N", misid_risk="L",
         minors="U" if people == "U" else "N", named_indiv="N"
     )
     # Semantic contradictions are counted downstream, not retried here.
@@ -441,7 +513,7 @@ def test_negative_or_omitted_faces_valid_without_confirmed_people(
     mock_settings, sample_llm_response, people, faces
 ):
     sample_llm_response["SAF"].update(
-        people=people, demog="N", misid_risk="L", minors="U" if people == "U" else "N", named_indiv="N"
+        people=people, body="0", demog="N", misid_risk="L", minors="U" if people == "U" else "N", named_indiv="N"
     )
     if faces is not None:
         sample_llm_response["SAF"]["faces"] = faces

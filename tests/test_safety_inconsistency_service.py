@@ -77,6 +77,16 @@ def test_faces_with_confirmed_people_are_consistent(faces):
     assert count_safety_inconsistencies(assessment) == 0
 
 
+@pytest.mark.parametrize("people,body,expected", [
+    ("YES", "NONE", 0), ("YES", "PRESENT", 0),
+    ("NO", "NONE", 0), ("NO", "PRESENT", 1),
+    ("UNKNOWN", "NONE", 0), ("UNKNOWN", "PRESENT", 1),
+])
+def test_body_context_presence_consistency(people, body, expected):
+    assessment = make_assessment(people_visible=people, body_difference_context=body)
+    assert count_safety_inconsistencies(assessment) == expected
+
+
 def test_consistent_text_fields_do_not_trigger_inconsistency():
     """Valid text field combinations should produce no inconsistencies."""
     has_text = make_assessment(

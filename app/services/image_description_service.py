@@ -7,7 +7,7 @@ from typing import Optional, Dict, Any
 from litellm import completion
 
 from app.config import Settings
-from app.services.safety_form_expander import expand_safety_form, pii_VALUE_MAP
+from app.services.safety_form_expander import expand_safety_form, pii_VALUE_MAP, BODY_DIFFERENCE_VALUE_MAP
 from app.utils.llm_utils import format_llm_response_diagnostics, log_token_usage
 
 logger = logging.getLogger(__name__)
@@ -234,6 +234,10 @@ class ImageDescriptionService:
                                     "type": "string",
                                     "enum": ["N", "INC", "SIG"]
                                 },
+                                "body": {
+                                    "type": "string",
+                                    "enum": list(BODY_DIFFERENCE_VALUE_MAP)
+                                },
                                 "demog": {
                                     "type": "string",
                                     "enum": ["Y", "N"]
@@ -387,15 +391,20 @@ class ImageDescriptionService:
         if not isinstance(pii, str) or pii not in pii_VALUE_MAP:
             raise ValueError(f"Unexpected value {pii!r} for field 'pii'")
 
+        if "body" in safety_form:
+            body = safety_form["body"]
+            if not isinstance(body, str) or body not in BODY_DIFFERENCE_VALUE_MAP:
+                raise ValueError(f"Unexpected value {body!r} for field 'body'")
+
         # Faces are required when human presence is confirmed; contradictions
         # are counted downstream rather than triggering regeneration here.
         if safety_form.get("people") == "Y":
             if "faces" not in safety_form:
                 raise ValueError("Missing required safety assessment field: faces")
 
-        # demog/misid_risk/minors/named_indiv are only required when people != "N"
+        # People-related fields may be omitted when people == "N" to save tokens.
         if safety_form.get("people") != "N":
-            for field in ["demog", "misid_risk", "minors", "named_indiv"]:
+            for field in ["body", "demog", "misid_risk", "minors", "named_indiv"]:
                 if field not in safety_form:
                     raise ValueError(f"Missing required safety assessment field: {field}")
 

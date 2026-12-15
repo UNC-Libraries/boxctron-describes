@@ -64,6 +64,7 @@ def mock_llm_responses():
                 "SAF": {
                     "people": "Y",
                     "faces": "SIG",
+                    "body": "0",
                     "demog": "N",
                     "misid_risk": "L",
                     "minors": "N",
@@ -163,6 +164,7 @@ def test_integration_upload_real_image(client, blurry_owl_data, mock_llm_respons
     safety = result_data["safety_assessment"]
     assert safety["people_visible"] == "YES"
     assert safety["human_face_prominence"] == "SIGNIFICANT"
+    assert safety["body_difference_context"] == "NONE"
     assert safety["pii"] == "NONE"
     assert safety["risk_score"] is not None
     assert safety["inconsistency_count"] is not None
@@ -515,6 +517,7 @@ def test_integration_all_safety_and_review_fields_populated_with_positive_values
                 "SAF": {
                     "people": "Y",
                     "faces": "SIG",
+                    "body": "P",
                     "demog": "Y",
                     "misid_risk": "M",
                     "minors": "Y",
@@ -585,6 +588,7 @@ def test_integration_all_safety_and_review_fields_populated_with_positive_values
 
     assert safety["people_visible"] == "YES"
     assert safety["demographics_described"] == "YES"
+    assert safety["body_difference_context"] == "PRESENT"
     assert safety["misidentification_risk_people"] == "MEDIUM"
     assert safety["minors_present"] == "YES"
     assert safety["named_individuals_claimed"] == "YES"
@@ -711,6 +715,7 @@ def test_integration_conditional_safety_fields_default_when_omitted(
 
     # ── People is NO — conditional people fields must default ─────────────────
     assert safety["people_visible"] == "NO"
+    assert safety["body_difference_context"] == "NONE"
     assert safety["pii"] == "NONE"
     assert safety["demographics_described"] == "NO"
     assert safety["misidentification_risk_people"] == "LOW"

@@ -207,6 +207,19 @@ This field helps prioritize descriptive-metadata review, not identify or track p
 The LLM uses `faces` with `N`/`INC`/`SIG`, omitting it when people are absent or
 uncertain; the application expands omitted values to `NONE` in those cases.
 
+### Body Difference Context
+
+Responses include `result.safety_assessment.body_difference_context`:
+
+| Value | Meaning | Raw risk weight |
+| --- | --- | --- |
+| `NONE` | No supported context identified, not proof of absence | 0 |
+| `PRESENT` | Relevant bodily difference is visible or explicitly established for a depicted person by image text/reference information | 4 |
+
+This field helps reviewers check respectful, accurate descriptions of conjoinment,
+limb differences/prostheses, and etc. Ordinary body variation, mobility aids alone,
+cropping, overlapping figures, artistic distortion, and processing artifacts do not count.
+
 ### Personal Information
 
 Responses include `result.safety_assessment.pii`, assessing the

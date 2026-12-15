@@ -21,6 +21,10 @@ def count_safety_inconsistencies(assessment: SafetyAssessment) -> int:
     if assessment.people_visible != "YES" and assessment.human_face_prominence != "NONE":
         count += 1
 
+    # Established body differences require confirmed human presence.
+    if assessment.body_difference_context == "PRESENT" and assessment.people_visible != "YES":
+        count += 1
+
     # Fields that are meaningless or contradictory when no people are visible.
     if assessment.people_visible == "NO":
         if assessment.demographics_described == "YES":
