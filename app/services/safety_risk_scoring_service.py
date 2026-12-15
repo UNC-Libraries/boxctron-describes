@@ -69,7 +69,7 @@ SAFETY_FIELD_WEIGHTS: dict[str, dict[str, int]] = {
     },
     "pii": {
         "NONE": 0,
-        "ROUTINE": 0,
+        "ROUTINE": 1,
         "SENSITIVE": 10,
         "HIGHLY_SENSITIVE": 20,
     },

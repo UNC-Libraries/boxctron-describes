@@ -87,6 +87,7 @@ def test_expand_no_concerns(short_form_no_concerns):
         "text_present": "NONE",
         "text_type": "N/A",
         "legibility": "N/A",
+        "impairment": "N/A",
         "sensitivity": "N/A",
         'language': 'N/A'
     }
@@ -265,6 +266,29 @@ def test_expand_all_legibility_values():
         assert result["text_characteristics"]["legibility"] == full
 
 
+@pytest.mark.parametrize("short,full", [
+    ("NA", "N/A"), ("0", "NONE"), ("LOC", "LOCALIZED"), ("EXT", "EXTENSIVE"),
+])
+def test_expand_impairment(short_form_with_concerns, short, full):
+    short_form_with_concerns["text_chars"]["impair"] = short
+    result = expand_safety_form(short_form_with_concerns)
+    assert result["text_characteristics"]["impairment"] == full
+    assert short_form_with_concerns["text_chars"]["impair"] == short
+
+
+@pytest.mark.parametrize("value", ["U", "LOCALIZED", "P", ""])
+def test_invalid_impairment_raises(short_form_with_concerns, value):
+    short_form_with_concerns["text_chars"]["impair"] = value
+    with pytest.raises(ValueError, match="text_chars.impair"):
+        expand_safety_form(short_form_with_concerns)
+
+
+def test_no_text_impairment_default_does_not_mutate_input(short_form_no_concerns):
+    result = expand_safety_form(short_form_no_concerns)
+    assert result["text_characteristics"]["impairment"] == "N/A"
+    assert short_form_no_concerns["text_chars"] == {"present": "N"}
+
+
 def test_expand_all_symbol_types():
     """Each symbol type abbreviation maps correctly."""
     base = {
@@ -336,6 +360,7 @@ def test_text_chars_present_n_fills_conditional_defaults():
         "text_present": "NONE",
         "text_type": "N/A",
         "legibility": "N/A",
+        "impairment": "N/A",
         "sensitivity": "N/A",
         "language": "N/A",
     }

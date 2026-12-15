@@ -38,6 +38,7 @@ TEXT_CHARS_KEY_MAP: Dict[str, str] = {
     "present": "text_present",
     "type": "text_type",
     "legib": "legibility",
+    "impair": "impairment",
     "sensitiv": "sensitivity",
     "lang": "language",
 }
@@ -142,6 +143,13 @@ SENSITIVITY_VALUE_MAP: Dict[str, str] = {
     "S": "SENSITIVE",
 }
 
+TEXT_IMPAIRMENT_VALUE_MAP: Dict[str, str] = {
+    "NA": "N/A",
+    "0": "NONE",
+    "LOC": "LOCALIZED",
+    "EXT": "EXTENSIVE",
+}
+
 LANGUAGE_VALUE_MAP: Dict[str, str] = {
     "NA": "N/A",
     "U": "UNKNOWN"
@@ -187,7 +195,7 @@ def _fill_conditional_defaults(short_form: Dict[str, Any]) -> Dict[str, Any]:
 
     - When people == "N": body, demog, misid_risk, minors, named_indiv default to 0/N/L/N/N
     - When people == "N" or "U": faces defaults to "N"
-    - When text_chars.present == "N": type, legib, sensitiv default to "NA"
+    - When text_chars.present == "N": type, legib, impair, sensitiv, lang default to "NA"
     """
     form = dict(short_form)
 
@@ -206,6 +214,7 @@ def _fill_conditional_defaults(short_form: Dict[str, Any]) -> Dict[str, Any]:
         if text_chars.get("present") == "N":
             text_chars.setdefault("type", "NA")
             text_chars.setdefault("legib", "NA")
+            text_chars.setdefault("impair", "NA")
             text_chars.setdefault("sensitiv", "NA")
             text_chars.setdefault("lang", "NA")
         form["text_chars"] = text_chars
@@ -272,6 +281,7 @@ def _expand_text_chars(text_chars: Dict[str, Any]) -> Dict[str, Any]:
         "present": TEXT_PRESENT_VALUE_MAP,
         "type": TEXT_TYPE_VALUE_MAP,
         "legib": LEGIBILITY_VALUE_MAP,
+        "impair": TEXT_IMPAIRMENT_VALUE_MAP,
         "sensitiv": SENSITIVITY_VALUE_MAP,
     }
     expanded: Dict[str, Any] = {}

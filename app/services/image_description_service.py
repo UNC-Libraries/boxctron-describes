@@ -7,7 +7,9 @@ from typing import Optional, Dict, Any
 from litellm import completion
 
 from app.config import Settings
-from app.services.safety_form_expander import expand_safety_form, pii_VALUE_MAP, BODY_DIFFERENCE_VALUE_MAP
+from app.services.safety_form_expander import (
+    expand_safety_form, pii_VALUE_MAP, BODY_DIFFERENCE_VALUE_MAP, TEXT_IMPAIRMENT_VALUE_MAP,
+)
 from app.utils.llm_utils import format_llm_response_diagnostics, log_token_usage
 
 logger = logging.getLogger(__name__)
@@ -321,6 +323,10 @@ class ImageDescriptionService:
                                             "type": "string",
                                             "enum": ["NA", "CL", "PC", "DIF", "ILL"]
                                         },
+                                        "impair": {
+                                            "type": "string",
+                                            "enum": list(TEXT_IMPAIRMENT_VALUE_MAP)
+                                        },
                                         "sensitiv": {
                                             "type": "string",
                                             "enum": ["NA", "0", "S"]
@@ -411,6 +417,13 @@ class ImageDescriptionService:
         # text_chars sub-fields are only required when text_chars.present != "N"
         text_chars = safety_form.get("text_chars", {})
         if isinstance(text_chars, dict) and text_chars.get("present") != "N":
-            for field in ["type", "legib", "sensitiv", "lang"]:
+            for field in ["type", "legib", "impair", "sensitiv", "lang"]:
                 if field not in text_chars:
                     raise ValueError(f"Missing required safety assessment field: text_chars.{field}")
+
+        if isinstance(text_chars, dict) and "impair" in text_chars:
+            impairment = text_chars["impair"]
+            if not isinstance(impairment, str) or impairment not in TEXT_IMPAIRMENT_VALUE_MAP:
+                raise ValueError(f"Unexpected value {impairment!r} for field 'text_chars.impair'")
+            if text_chars.get("present") != "N" and impairment == "NA":
+                raise ValueError("text_chars.impair cannot be NA when text is present")

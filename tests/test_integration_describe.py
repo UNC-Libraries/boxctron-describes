@@ -538,6 +538,7 @@ def test_integration_all_safety_and_review_fields_populated_with_positive_values
                         "present": "SIG",
                         "type": "HWCU",
                         "legib": "DIF",
+                        "impair": "LOC",
                         "sensitiv": "S",
                         "lang": "English",
                     },

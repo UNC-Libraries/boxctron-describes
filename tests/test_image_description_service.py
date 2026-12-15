@@ -435,7 +435,7 @@ def test_generate_description_expands_pii_without_people(
     sample_llm_response["SAF"]["pii"] = pii
     if text_present != "N":
         sample_llm_response["SAF"]["text_chars"] = {
-            "present": text_present, "type": "PR", "legib": "CL", "sensitiv": "0", "lang": "English",
+            "present": text_present, "type": "PR", "legib": "CL", "impair": "0", "sensitiv": "0", "lang": "English",
         }
     mock_response = Mock()
     mock_response.choices = [Mock()]
@@ -486,6 +486,54 @@ def test_generate_description_expands_faces(
     result = service.generate_description("data:image/jpeg;base64,abc123")
     assert result["SAFETY_ASSESSMENT_FORM"]["human_face_prominence"] == expected
     mock_completion.assert_called_once()
+
+
+@pytest.mark.parametrize("transcribe", [False, True])
+@pytest.mark.parametrize("present", ["INC", "SIG"])
+@pytest.mark.parametrize("impair,expected", [("0", "NONE"), ("LOC", "LOCALIZED"), ("EXT", "EXTENSIVE")])
+@patch("app.services.image_description_service.completion")
+def test_generate_description_expands_impairment(
+    mock_completion, mock_settings, sample_llm_response, transcribe, present, impair, expected
+):
+    sample_llm_response["SAF"]["text_chars"] = {
+        "present": present, "type": "HWCU", "legib": "CL", "impair": impair,
+        "sensitiv": "0", "lang": "English",
+    }
+    response = Mock()
+    response.choices = [Mock()]
+    response.choices[0].message.content = json.dumps(sample_llm_response)
+    mock_completion.return_value = response
+    service = (ImageDescriptionService.for_transcribe(mock_settings) if transcribe
+               else ImageDescriptionService(mock_settings))
+    result = service.generate_description("data:image/jpeg;base64,abc123")
+    assert result["SAFETY_ASSESSMENT_FORM"]["text_characteristics"]["impairment"] == expected
+    assert result["SAFETY_ASSESSMENT_FORM"]["image_quality"] == "UNIMPAIRED"
+    mock_completion.assert_called_once()
+
+
+@pytest.mark.parametrize("present", ["INC", "SIG"])
+@pytest.mark.parametrize("value", [None, "NA", "UNKNOWN", "LOCALIZED", 0, [], {}])
+def test_impairment_required_and_valid_when_text_present(mock_settings, sample_llm_response, present, value):
+    text = {"present": present, "type": "PR", "legib": "CL", "sensitiv": "0", "lang": "English"}
+    if value is not None:
+        text["impair"] = value
+    sample_llm_response["SAF"]["text_chars"] = text
+    with pytest.raises(ValueError, match="text_chars.impair"):
+        ImageDescriptionService(mock_settings)._validate_response(sample_llm_response)
+
+
+def test_impairment_schema_and_guidance_match_both_prompts(mock_settings):
+    services = [ImageDescriptionService(mock_settings), ImageDescriptionService.for_transcribe(mock_settings)]
+    guidance = []
+    for service in services:
+        text_schema = service._get_response_format()["json_schema"]["schema"]["properties"]["SAF"]["properties"]["text_chars"]
+        assert text_schema["properties"]["impair"]["enum"] == ["NA", "0", "LOC", "EXT"]
+        assert text_schema["required"] == ["present"]
+        guidance.append(service.task_prompt.split("    - text_chars.legib:", 1)[1].split("    - text_chars.sensitiv", 1)[0])
+        assert 'text_chars.legib is "PC", "DIF", or "ILL", or text_chars.impair is "LOC" or "EXT"' in service.task_prompt
+        assert "explain each issue once, not separately per field" in service.task_prompt
+        assert 'Fields marked as "N", "0", "L", or "CL"' in service.task_prompt
+    assert guidance[0] == guidance[1]
 
 
 def test_faces_required_with_confirmed_people(mock_settings, sample_llm_response):

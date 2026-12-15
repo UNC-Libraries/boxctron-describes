@@ -239,6 +239,7 @@ class DescribeImageWorkflow:
                 text_present=safety_form.get("text_characteristics", {}).get("text_present", "UNKNOWN"),
                 text_type=safety_form.get("text_characteristics", {}).get("text_type", "N/A"),
                 legibility=safety_form.get("text_characteristics", {}).get("legibility", "N/A"),
+                impairment=safety_form.get("text_characteristics", {}).get("impairment", "N/A"),
                 sensitivity=safety_form.get("text_characteristics", {}).get("sensitivity", "N/A"),
                 language=safety_form.get("text_characteristics", {}).get("language", "N/A")
             ),

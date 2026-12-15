@@ -66,6 +66,42 @@ def _make_desc_result(text_present="NONE", legibility="N/A"):
     }
 
 
+@pytest.mark.parametrize("impairment", ["NONE", "LOCALIZED", "EXTENSIVE"])
+@pytest.mark.asyncio
+async def test_impairment_preserved_without_changing_routing_or_score(
+    settings, mock_normalizer, mock_desc_service, mock_review_service, mock_transcribe_service, impairment
+):
+    desc_result = _make_desc_result(text_present="SIGNIFICANT", legibility="CLEAR")
+    desc_result["SAFETY_ASSESSMENT_FORM"]["text_characteristics"].update(
+        text_type="HANDWRITTEN_CURSIVE", sensitivity="NONE", impairment=impairment
+    )
+    mock_desc_service.generate_description.return_value = desc_result
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service, mock_transcribe_service)
+    baseline = _make_desc_result(text_present="SIGNIFICANT", legibility="CLEAR")
+    baseline["SAFETY_ASSESSMENT_FORM"]["text_characteristics"].update(text_type="HANDWRITTEN_CURSIVE", sensitivity="NONE")
+    original_score = workflow._parse_safety_assessment(baseline).risk_score
+    result = await workflow.process_image(Path("/tmp/img.jpg"), "img.jpg", "image/jpeg")
+    assert result.model_dump()["safety_assessment"]["text_characteristics"]["impairment"] == impairment
+    assert result.safety_assessment.risk_score == original_score
+    assert mock_review_service.generate_review_assessment.call_args.args[2]["text_characteristics"]["impairment"] == impairment
+    mock_transcribe_service.generate_description.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_transcription_preserves_source_impairment_with_clear_final_legibility(
+    settings, mock_normalizer, mock_desc_service, mock_review_service, mock_transcribe_service
+):
+    mock_desc_service.generate_description.return_value = _make_desc_result(text_present="SIGNIFICANT", legibility="PARTIALLY_CLEAR")
+    final = _make_transcribe_result()
+    final["SAFETY_ASSESSMENT_FORM"]["text_characteristics"]["impairment"] = "LOCALIZED"
+    mock_transcribe_service.generate_description.return_value = final
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service, mock_transcribe_service)
+    result = await workflow.process_image(Path("/tmp/img.jpg"), "img.jpg", "image/jpeg")
+    assert result.safety_assessment.text_characteristics.impairment == "LOCALIZED"
+    assert result.safety_assessment.text_characteristics.legibility == "CLEAR"
+    assert result.safety_assessment.image_quality == "UNIMPAIRED"
+
+
 def _make_transcribe_result():
     """Build a distinct full_desc_result dict for the transcribe pass."""
     result = _make_desc_result(text_present="SIGNIFICANT", legibility="CLEAR")

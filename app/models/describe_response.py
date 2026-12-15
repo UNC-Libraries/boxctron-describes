@@ -39,7 +39,16 @@ class TextCharacteristics(BaseModel):
 
     legibility: Literal["N/A", "CLEAR", "PARTIALLY_CLEAR", "DIFFICULT", "ILLEGIBLE"] = Field(
         ...,
-        description="How legible the text is"
+        description="CLEAR: directly readable; PARTIALLY_CLEAR: localized ambiguity; DIFFICULT: widespread reading difficulty; ILLEGIBLE: little or no readable text"
+    )
+
+    impairment: Literal["N/A", "NONE", "LOCALIZED", "EXTENSIVE"] = Field(
+        "N/A",
+        description=(
+            "Visible source damage or obstruction affecting written marks, independent of transcription confidence. "
+            "NONE: none detected; LOCALIZED: limited areas; EXTENSIVE: substantial passages; "
+            "N/A: no relevant text or not assessed. Excludes capture quality and handwriting style alone."
+        )
     )
 
     sensitivity: Literal["N/A", "NONE", "SENSITIVE"] = Field(
@@ -415,7 +424,8 @@ class DescribeResponse(BaseModel):
                         "text_characteristics": {
                             "text_present": "NONE",
                             "text_type": "N/A",
-                            "legibility": "N/A"
+                            "legibility": "N/A",
+                            "impairment": "N/A"
                         },
                         "reasoning": "Clear natural landscape with no sensitive content",
                         "risk_score": 0,
