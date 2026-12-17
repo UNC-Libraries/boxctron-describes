@@ -9,6 +9,7 @@ from litellm import completion
 from app.config import Settings
 from app.services.safety_form_expander import (
     expand_safety_form, pii_VALUE_MAP, BODY_DIFFERENCE_VALUE_MAP, TEXT_IMPAIRMENT_VALUE_MAP,
+    TEXT_PRESENT_VALUE_MAP,
 )
 from app.utils.llm_utils import format_llm_response_diagnostics, log_token_usage
 
@@ -234,7 +235,7 @@ class ImageDescriptionService:
                                 },
                                 "faces": {
                                     "type": "string",
-                                    "enum": ["N", "INC", "SIG"]
+                                    "enum": list(TEXT_PRESENT_VALUE_MAP)
                                 },
                                 "body": {
                                     "type": "string",
@@ -407,6 +408,11 @@ class ImageDescriptionService:
         if safety_form.get("people") == "Y":
             if "faces" not in safety_form:
                 raise ValueError("Missing required safety assessment field: faces")
+
+        if "faces" in safety_form:
+            faces = safety_form["faces"]
+            if not isinstance(faces, str) or faces not in TEXT_PRESENT_VALUE_MAP:
+                raise ValueError(f"Unexpected value {faces!r} for field 'faces'")
 
         # People-related fields may be omitted when people == "N" to save tokens.
         if safety_form.get("people") != "N":

@@ -25,16 +25,3 @@ Our full description and alt text outputs were long, so we revised the limits on
 ## Exclude dependent safety fields in negative cases
 
 In order to save output tokens, we are asking the model to not return dependent fields like "demographics_described" when people=N or "text_characteristics.sensitivity" when text_present=N, since those dependent fields would always be set to the same negative values. The default values for the fields are added back into the response from our API, so there is no external change.
-
-## Personal information assessment
-
-Both image-analysis prompts use the same compact guidance for `pii`, with
-single-character values `0`/`R`/`S`/`H` expanded to
-`NONE`/`ROUTINE`/`SENSITIVE`/`HIGHLY_SENSITIVE`. The added guidance and reasoning
-rules total approximately 221 input tokens per pass using `o200k_base`, excluding
-provider-dependent structured-output schema overhead. No additional LLM call is
-needed. Routine names add no safety reasoning or risk weight.
-
-The field cannot be omitted based on people or text prominence: documents without
-depicted people and incidental background text can disclose personal information.
-`NONE` means none detected, so no separate `UNKNOWN` category is used.

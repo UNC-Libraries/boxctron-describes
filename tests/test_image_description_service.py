@@ -568,6 +568,62 @@ def test_negative_or_omitted_faces_valid_without_confirmed_people(
     ImageDescriptionService(mock_settings)._validate_response(sample_llm_response)
 
 
+@pytest.mark.parametrize("transcribe", [False, True])
+@pytest.mark.parametrize("people", ["Y", "N", "U"])
+@pytest.mark.parametrize("faces", [None, 0, False, [], {}, "", "Y", "NONE"])
+def test_supplied_invalid_faces_rejected(mock_settings, sample_llm_response, transcribe, people, faces):
+    sample_llm_response["SAF"].update(
+        people=people, faces=faces, body="0", demog="N", misid_risk="L", minors="N", named_indiv="N"
+    )
+    service = (ImageDescriptionService.for_transcribe(mock_settings) if transcribe
+               else ImageDescriptionService(mock_settings))
+    with pytest.raises(ValueError, match="Unexpected value .* for field 'faces'"):
+        service._validate_response(sample_llm_response)
+
+
+@pytest.mark.parametrize("transcribe", [False, True])
+@pytest.mark.parametrize("people", ["Y", "N", "U"])
+@pytest.mark.parametrize("faces", [None, 0, [], {}, "Y"])
+@patch("app.services.image_description_service.completion")
+def test_invalid_faces_trigger_retry_then_succeed(
+    mock_completion, mock_settings, sample_llm_response, transcribe, people, faces
+):
+    valid_form = {
+        **sample_llm_response["SAF"], "people": people, "faces": "N", "body": "0",
+        "demog": "N", "misid_risk": "L", "minors": "N", "named_indiv": "N",
+    }
+    bad_response = Mock()
+    bad_response.choices = [Mock()]
+    bad_response.choices[0].message.content = json.dumps({
+        **sample_llm_response, "SAF": {**valid_form, "faces": faces},
+    })
+    good_response = Mock()
+    good_response.choices = [Mock()]
+    good_response.choices[0].message.content = json.dumps({**sample_llm_response, "SAF": valid_form})
+    mock_completion.side_effect = [bad_response, good_response]
+    service = (ImageDescriptionService.for_transcribe(mock_settings) if transcribe
+               else ImageDescriptionService(mock_settings))
+
+    result = service.generate_description("data:image/jpeg;base64,abc123")
+
+    assert mock_completion.call_count == 2
+    assert result["SAFETY_ASSESSMENT_FORM"]["human_face_prominence"] == "NONE"
+
+
+@patch("app.services.image_description_service.completion")
+def test_null_faces_exhaust_retries(mock_completion, mock_settings, sample_llm_response):
+    sample_llm_response["SAF"]["faces"] = None
+    response = Mock()
+    response.choices = [Mock()]
+    response.choices[0].message.content = json.dumps(sample_llm_response)
+    mock_completion.return_value = response
+
+    with pytest.raises(ValueError, match="Unexpected value None for field 'faces'"):
+        ImageDescriptionService(mock_settings).generate_description("data:image/jpeg;base64,abc123")
+
+    assert mock_completion.call_count == ImageDescriptionService._MAX_PARSE_RETRIES
+
+
 @patch("app.services.image_description_service.completion")
 def test_retries_on_invalid_response_then_succeeds(mock_completion, mock_settings, sample_llm_response):
     """Test that a transient parse error triggers a retry and eventual success is returned."""
