@@ -150,7 +150,7 @@ def test_invalid_body_context_rejected_by_response_model(body):
 
 
 @pytest.mark.parametrize("value,weight", [
-    ("NONE", 0), ("ROUTINE", 0), ("SENSITIVE", 10), ("HIGHLY_SENSITIVE", 20),
+    ("NONE", 0), ("ROUTINE", 1), ("SENSITIVE", 10), ("HIGHLY_SENSITIVE", 20),
 ])
 def test_pii_risk_weights_and_serialization(value, weight):
     assessment = make_assessment(pii=value)

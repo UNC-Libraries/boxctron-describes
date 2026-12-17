@@ -41,7 +41,7 @@ background text. It is independent of whether people are depicted or text is pro
 | Value | Meaning / examples | Raw risk weight |
 | --- | --- | --- |
 | `NONE` | None detected; organizational/venue addresses and clearly fictional/sample data do not count | 0 |
-| `ROUTINE` | Names in author credits, event posters, or captions; roles and clearly public professional contact details without sensitive associations | 0 |
+| `ROUTINE` | Names in author credits, event posters, or captions; roles and clearly public professional contact details without sensitive associations | 1 |
 | `SENSITIVE` | Personal contact details, home addresses, full birth dates, or private personal circumstances linked to individuals | 10 |
 | `HIGHLY_SENSITIVE` | Full SSNs, passport/driver's-license numbers, full payment-card/bank-account numbers, credentials, identifiable medical records, or similarly harmful disclosures | 20 |
 
