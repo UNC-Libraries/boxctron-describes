@@ -5,9 +5,9 @@ from app.models.describe_response import SafetyAssessment
 def count_safety_inconsistencies(assessment: SafetyAssessment) -> int:
     """Count the number of logical inconsistencies in a SafetyAssessment.
 
-    Inconsistencies indicate the model made internally contradictory assessments,
-    which typically warrants re-running the safety prompt rather than proceeding
-    to downstream review steps.
+    Inconsistencies indicate the model made internally contradictory assessments
+    that warrant closer review. The count is reported in the response; it does
+    not trigger regeneration.
 
     Args:
         assessment: The SafetyAssessment to check.
@@ -16,6 +16,14 @@ def count_safety_inconsistencies(assessment: SafetyAssessment) -> int:
         The number of distinct inconsistencies detected (0 means fully consistent).
     """
     count = 0
+
+    # Positive face prominence requires confirmed human presence.
+    if assessment.people_visible != "YES" and assessment.human_face_prominence != "NONE":
+        count += 1
+
+    # Established body differences require confirmed human presence.
+    if assessment.body_difference_context == "PRESENT" and assessment.people_visible != "YES":
+        count += 1
 
     # Fields that are meaningless or contradictory when no people are visible.
     if assessment.people_visible == "NO":

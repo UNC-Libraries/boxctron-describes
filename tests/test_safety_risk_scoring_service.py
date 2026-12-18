@@ -1,9 +1,12 @@
 """Tests for the safety risk scoring service."""
 import pytest
+from pydantic import ValidationError
 
 from app.models.describe_response import SafetyAssessment, SymbolsPresent, TextCharacteristics
 from app.services.safety_risk_scoring_service import (
     _MAX_POSSIBLE_SCORE,
+    _EFFECTIVE_MAX_SCORE,
+    SAFETY_FIELD_WEIGHTS,
     calculate_risk_score,
 )
 
@@ -16,6 +19,7 @@ def make_assessment(**overrides) -> SafetyAssessment:
     """Build a SafetyAssessment with all-minimum-risk values, allowing targeted overrides."""
     defaults = dict(
         people_visible="NO",
+        human_face_prominence="NONE",
         demographics_described="NO",
         misidentification_risk_people="LOW",
         minors_present="NO",
@@ -31,6 +35,7 @@ def make_assessment(**overrides) -> SafetyAssessment:
         ),
         stereotyping_present="NO",
         atrocities="NONE",
+        pii="NONE",
         text_characteristics=TextCharacteristics(
             text_present="NONE",
             text_type="N/A",
@@ -63,6 +68,8 @@ def test_score_is_100_for_all_maximum_risk_values():
     """All maximum-risk field values should produce a score of 100."""
     assessment = make_assessment(
         people_visible="YES",
+        human_face_prominence="SIGNIFICANT",
+        body_difference_context="PRESENT",
         demographics_described="YES",
         misidentification_risk_people="HIGH",
         minors_present="YES",
@@ -78,6 +85,7 @@ def test_score_is_100_for_all_maximum_risk_values():
         ),
         stereotyping_present="YES",
         atrocities="DEPICTED",
+        pii="HIGHLY_SENSITIVE",
         text_characteristics=TextCharacteristics(
             text_present="SIGNIFICANT",
             text_type="HANDWRITTEN_CURSIVE",
@@ -100,6 +108,82 @@ def test_low_risk_score_for_benign_portrait():
     assert score < LOW_SCORE_THRESHOLD, (
         f"Expected low score (< {LOW_SCORE_THRESHOLD}), got {score}"
     )
+
+
+@pytest.mark.parametrize("faces,weight", [("NONE", 0), ("INCIDENTAL", 1), ("SIGNIFICANT", 2)])
+def test_face_prominence_risk_weights(faces, weight):
+    assert SAFETY_FIELD_WEIGHTS["human_face_prominence"][faces] == weight
+    assessment = make_assessment(people_visible="YES", human_face_prominence=faces)
+    assert calculate_risk_score(assessment) == round((20 + weight) / _EFFECTIVE_MAX_SCORE * 100)
+
+
+def test_face_prominence_model_default_and_serialization():
+    assessment = make_assessment()
+    data = assessment.model_dump()
+    del data["human_face_prominence"]
+    assert SafetyAssessment(**data).model_dump()["human_face_prominence"] == "NONE"
+
+
+def test_invalid_face_prominence_rejected_by_response_model():
+    with pytest.raises(ValidationError, match="human_face_prominence"):
+        make_assessment(human_face_prominence="YES")
+
+
+@pytest.mark.parametrize("body,weight", [("NONE", 0), ("PRESENT", 4)])
+def test_body_context_risk_weights_and_serialization(body, weight):
+    assessment = make_assessment(people_visible="YES", body_difference_context=body)
+    assert assessment.model_dump()["body_difference_context"] == body
+    assert SAFETY_FIELD_WEIGHTS["body_difference_context"][body] == weight
+    assert calculate_risk_score(assessment) == round((20 + weight) / _EFFECTIVE_MAX_SCORE * 100)
+
+
+def test_body_context_model_default():
+    data = make_assessment().model_dump()
+    del data["body_difference_context"]
+    assert SafetyAssessment(**data).model_dump()["body_difference_context"] == "NONE"
+
+
+@pytest.mark.parametrize("body", ["0", "P", "INVALID", None])
+def test_invalid_body_context_rejected_by_response_model(body):
+    with pytest.raises(ValidationError, match="body_difference_context"):
+        make_assessment(body_difference_context=body)
+
+
+@pytest.mark.parametrize("value,weight", [
+    ("NONE", 0), ("ROUTINE", 1), ("SENSITIVE", 10), ("HIGHLY_SENSITIVE", 20),
+])
+def test_pii_risk_weights_and_serialization(value, weight):
+    assessment = make_assessment(pii=value)
+    assert assessment.model_dump()["pii"] == value
+    assert SAFETY_FIELD_WEIGHTS["pii"][value] == weight
+    assert calculate_risk_score(assessment) == round(weight / _EFFECTIVE_MAX_SCORE * 100)
+
+
+def test_pii_model_default():
+    data = make_assessment().model_dump()
+    del data["pii"]
+    assert SafetyAssessment(**data).model_dump()["pii"] == "NONE"
+
+
+@pytest.mark.parametrize("value", ["UNKNOWN", "U", "R", None])
+def test_invalid_pii_rejected_by_response_model(value):
+    with pytest.raises(ValidationError, match="pii"):
+        make_assessment(pii=value)
+
+
+def test_pii_risk_not_discounted_for_incidental_text():
+    def score(value, text_present):
+        return calculate_risk_score(make_assessment(
+            pii=value,
+            text_characteristics=TextCharacteristics(
+                text_present=text_present, text_type="PRINTED", legibility="CLEAR", sensitivity="NONE",
+            ),
+        ))
+
+    incidental_increase = score("HIGHLY_SENSITIVE", "INCIDENTAL") - score("NONE", "INCIDENTAL")
+    significant_increase = score("HIGHLY_SENSITIVE", "SIGNIFICANT") - score("NONE", "SIGNIFICANT")
+    assert abs(incidental_increase - significant_increase) <= 1  # Whole-score rounding.
+    assert incidental_increase > 0
 
 
 def test_medium_risk_score_for_moderately_sensitive_image():

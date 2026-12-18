@@ -13,6 +13,7 @@ def make_assessment(**overrides) -> SafetyAssessment:
     """Build a SafetyAssessment with all-consistent minimum-risk values, allowing overrides."""
     defaults = dict(
         people_visible="NO",
+        human_face_prominence="NONE",
         demographics_described="NO",
         misidentification_risk_people="LOW",
         minors_present="NO",
@@ -61,6 +62,29 @@ def test_consistent_people_fields_do_not_trigger_inconsistency():
         nudity="PARTIAL",
     )
     assert count_safety_inconsistencies(assessment) == 0
+
+
+@pytest.mark.parametrize("people", ["NO", "UNKNOWN"])
+@pytest.mark.parametrize("faces", ["INCIDENTAL", "SIGNIFICANT"])
+def test_positive_faces_without_confirmed_people_counts_once(people, faces):
+    assessment = make_assessment(people_visible=people, human_face_prominence=faces)
+    assert count_safety_inconsistencies(assessment) == 1
+
+
+@pytest.mark.parametrize("faces", ["NONE", "INCIDENTAL", "SIGNIFICANT"])
+def test_faces_with_confirmed_people_are_consistent(faces):
+    assessment = make_assessment(people_visible="YES", human_face_prominence=faces)
+    assert count_safety_inconsistencies(assessment) == 0
+
+
+@pytest.mark.parametrize("people,body,expected", [
+    ("YES", "NONE", 0), ("YES", "PRESENT", 0),
+    ("NO", "NONE", 0), ("NO", "PRESENT", 1),
+    ("UNKNOWN", "NONE", 0), ("UNKNOWN", "PRESENT", 1),
+])
+def test_body_context_presence_consistency(people, body, expected):
+    assessment = make_assessment(people_visible=people, body_difference_context=body)
+    assert count_safety_inconsistencies(assessment) == expected
 
 
 def test_consistent_text_fields_do_not_trigger_inconsistency():

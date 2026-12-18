@@ -190,6 +190,10 @@ curl -X POST "http://localhost:8000/api/v1/describe/uri" \
   }'
 ```
 
+## Field definitions
+
+See [fields_definitions.md](fields_definitions.md) for definitions of the safety and review fields returned by the application.
+
 ## Running Tests
 
 ```bash

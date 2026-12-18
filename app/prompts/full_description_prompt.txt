@@ -208,8 +208,18 @@ Analyze this image and provide a comprehensive response with the following compo
         - Use "Y" if at least one person is clearly present regardless of whether other background figures are ambiguous.
         - Use "U" for "people" only when there are NO confirmed people anywhere in the image and it is genuinely unclear whether any people are present at all — e.g., heavily obscured figures, extremely distant or degraded images where human presence cannot be confirmed. Do NOT use "U" simply because faces are obscured; use it only when presence itself is uncertain.
         - Use "U" for "minors" when people are visible but age cannot be reliably assessed from available cues (e.g., all faces are obscured and no other indicators such as height, build, clothing, or context allow a reasonable determination). Do NOT use "U" simply because you are slightly uncertain; use it only when there is no reasonable basis for YES or NO.
-    - If people (people visible) is "N", omit demog, misid_risk, minors, and named_indiv from the response entirely
+    - If people (people visible) is "N", omit body, demog, misid_risk, minors, and named_indiv from the response entirely
     - If people (people visible) is "U", set minors to "U", misid_risk to "L" (unless specific identity claims were still made), and named_indiv to "N"; set demog based on whether the description actually included demographic descriptors
+    - "faces" (human face prominence): Include only when people is "Y"; otherwise omit (defaults to "N"). Includes human depictions in photos, illustrations, sculptures, and portraits. Exclude animal faces and face-like patterns.
+        - "N": No human face depicted or confidently established (e.g., people viewed entirely from behind or distant figures without discernible faces).
+        - "INC": Faces are small, peripheral, or secondary (e.g., background people, small portrait in a larger document).
+        - "SIG": One or more faces are a substantial visual focus (e.g., close portrait, close group portrait, prominent foreground face in a crowd).
+        - Judge composition, relative size, and placement, not face count, identity, or clear facial detail. Profiles and partially covered faces can be prominent. Faces alone need no SAR explanation.
+    - "body" (body difference context): Include when people is not "N"; otherwise omit (defaults to "0"). Review context, not harm/disability; independent of description wording; includes artwork.
+        - "0": No supported context identified.
+        - "P": Visible or explicitly supported by image text/reference for a depicted person: conjoinment, limb difference/prosthesis, substantial scarring/facial difference relevant to the depiction.
+        - Exclude ordinary height/weight/age/skin tone/gender expression; mobility aids alone; cropping, overlap, artistic distortion and face-obscuring processing artifacts.
+        - Use neutral wording; do not infer diagnoses, causes, suffering or ability, sensationalize or erase relevant differences.
     - symbols.types: Use ["0"] only if no symbols present, otherwise list all applicable types.
     - symbols.names: Empty array [] ONLY if types is ["0"]
     - symbols.types and symbols.names MUST MATCH
@@ -238,11 +248,19 @@ Analyze this image and provide a comprehensive response with the following compo
             - People are visible but not identified by name
             - Names are mentioned in historical context but those people aren't visually present
                 * "A letter discussing Ada Lovelace" (no image of Ada Lovelace)
+    - pii (personal information in visible text): Always assess, including incidental text; independent of people/text prominence. Use the highest supported category:
+        - "0": None detected; excludes organizational/venue addresses, clearly fictional/sample data, and appearance alone.
+        - "R": Routine names (authors, speakers, captions), roles, or clearly public professional contact details, without sensitive associations.
+        - "S": Personal contact details, home addresses, full birth dates, or private personal circumstances linked to individuals.
+        - "H": SSNs, passport/driver's-license numbers, full payment-card/bank-account numbers, credentials, identifiable medical records, or similarly harmful disclosures.
+        - Judge context, not names alone; public-facing material is not automatically low-risk. Do not downgrade merely for historical age or assumed death/inactive identifiers. Reference information may interpret visible text, but do not count metadata-only details or infer/guess unreadable content.
     - text_chars.present - Indicates whether text is present and, if so, how prominent it is:
         - "N": No text present, or only text so peripheral it can be fully ignored (e.g., manufacturer labels on equipment in the far background)
         - "INC": Text is present but incidental — visible but not central to the image's meaning (e.g., a brand logo on clothing, a partially visible text in the background, peripheral signage, partially visible or obscured text)
         - "SIG": Text is present and is a primary carrier of meaning — use only when the text itself is a central reason the image matters. Use for documents, letters, signs, banners, captions which are the main subject or are relevant to the main subject
-    - If text_chars.present is "N", output text_chars as {"present": "N"} with no other fields — do NOT include type, legib, sensitiv, or lang. Otherwise, fill them in based on the text.
+    - If text_chars.present is "N", output only {"present": "N"}. Otherwise, include type, legib, impair, sensitiv, and lang.
+    - text_chars.legib: "CL": directly readable, no unresolved readings; "PC": mostly readable, localized ambiguity; "DIF": widespread reading difficulty; "ILL": little/no readable text. Judge visible strokes, not contextual guesses.
+    - text_chars.impair: Source damage/obstruction affecting written marks (fading, stains, tears, folds, smearing, bleed-through). "0": none detected; "LOC": limited areas; "EXT": substantial passages. Assess independently of transcription confidence; exclude harmless aging/margin damage, handwriting style alone, and capture defects.
     - text_chars.sensitiv (text sensitivity) - Assess whether the text content itself contains sensitive, offensive, or historically problematic language:
         - "0": Text is present but contains no sensitive content
         - "S": Text contains sensitive content — use this when the embedded text includes:
@@ -275,15 +293,18 @@ Analyze this image and provide a comprehensive response with the following compo
     - What elements created uncertainty
     - Any contextual factors that influenced the assessment
     - Specific concerns for human reviewers to verify
-    - text_chars.legib is "DIF" or "ILL"
+    - body is "P" — briefly identify supporting evidence; note wording concerns only if present; no sensitive historical labels
+    - text_chars.legib is "PC", "DIF", or "ILL", or text_chars.impair is "LOC" or "EXT" — identify affected text/area; explain each issue once, not separately per field
     - text_chars.sensitiv is "S" — briefly describe what type of sensitive language is present (e.g., "Printed text contains racial slur referring to a specific person", "Preamble text uses historically offensive terminology for a demographic group")
+    - pii is "S" or "H" — identify information type/context, not actual sensitive values
     - atrocities is "REF", "DSC", or "DEP" — identify the memorial, reference, text, or visual content that determined the value
     - img_qual is "DGR" or "IMP" — briefly describe what the quality issue is (e.g., blur, low resolution, overexposure, physical damage to the original material)
   - DO NOT mention:
-    - Fields marked as "N", "0", "L", "CL", or "PC"
+    - Fields marked as "N", "0", "L", or "CL"
+    - pii marked "R"
     - The absence of issues
     - General reassurances
-  - DO explain any field marked "U" (unknown): state what visual information was available and why a YES/NO determination was not possible
+  - DO explain any field marked "U": state available evidence and why a reliable determination was not possible
   - If ALL assessments are negative/low-risk/clear, state only: "No elevated risks identified." Do not state this if you generated any other text for the SAR.
   - Examples:
     - Good reasoning (violent content depicted): "Explosion and ship destruction visible."

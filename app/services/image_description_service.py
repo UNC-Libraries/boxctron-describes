@@ -7,7 +7,10 @@ from typing import Optional, Dict, Any
 from litellm import completion
 
 from app.config import Settings
-from app.services.safety_form_expander import expand_safety_form
+from app.services.safety_form_expander import (
+    expand_safety_form, pii_VALUE_MAP, BODY_DIFFERENCE_VALUE_MAP, TEXT_IMPAIRMENT_VALUE_MAP,
+    TEXT_PRESENT_VALUE_MAP,
+)
 from app.utils.llm_utils import format_llm_response_diagnostics, log_token_usage
 
 logger = logging.getLogger(__name__)
@@ -33,8 +36,8 @@ class ImageDescriptionService:
         self.reasoning_effort = settings.litellm_full_desc_reasoning_effort
         self.timeout: Optional[float] = None
         self.media_resolution: Optional[str] = None
-        self.api_base: Optional[str] = None
-        self.api_key: Optional[str] = None
+        self.api_base: Optional[str] = settings.litellm_full_desc_api_base
+        self.api_key: Optional[str] = settings.litellm_full_desc_api_key
         self.step_name = "image description"
 
         # Load the task prompt template
@@ -230,6 +233,14 @@ class ImageDescriptionService:
                                     "type": "string",
                                     "enum": ["Y", "N"]
                                 },
+                                "faces": {
+                                    "type": "string",
+                                    "enum": list(TEXT_PRESENT_VALUE_MAP)
+                                },
+                                "body": {
+                                    "type": "string",
+                                    "enum": list(BODY_DIFFERENCE_VALUE_MAP)
+                                },
                                 "demog": {
                                     "type": "string",
                                     "enum": ["Y", "N"]
@@ -294,6 +305,10 @@ class ImageDescriptionService:
                                     "type": "string",
                                     "enum": ["0", "REF", "DSC", "DEP"]
                                 },
+                                "pii": {
+                                    "type": "string",
+                                    "enum": list(pii_VALUE_MAP)
+                                },
                                 "text_chars": {
                                     "type": "object",
                                     "properties": {
@@ -308,6 +323,10 @@ class ImageDescriptionService:
                                         "legib": {
                                             "type": "string",
                                             "enum": ["NA", "CL", "PC", "DIF", "ILL"]
+                                        },
+                                        "impair": {
+                                            "type": "string",
+                                            "enum": list(TEXT_IMPAIRMENT_VALUE_MAP)
                                         },
                                         "sensitiv": {
                                             "type": "string",
@@ -334,6 +353,7 @@ class ImageDescriptionService:
                                 "symbols",
                                 "stereotyping",
                                 "atrocities",
+                                "pii",
                                 "text_chars",
                                 "img_qual"
                             ],
@@ -368,21 +388,48 @@ class ImageDescriptionService:
         safety_form = response["SAF"]
         always_required = [
             "people", "violence", "racial_viol", "nudity", "sexual",
-            "symbols", "stereotyping", "atrocities", "text_chars", "img_qual",
+            "symbols", "stereotyping", "atrocities", "pii", "text_chars", "img_qual",
         ]
         for field in always_required:
             if field not in safety_form:
                 raise ValueError(f"Missing required safety assessment field: {field}")
 
-        # demog/misid_risk/minors/named_indiv are only required when people != "N"
+        pii = safety_form["pii"]
+        if not isinstance(pii, str) or pii not in pii_VALUE_MAP:
+            raise ValueError(f"Unexpected value {pii!r} for field 'pii'")
+
+        if "body" in safety_form:
+            body = safety_form["body"]
+            if not isinstance(body, str) or body not in BODY_DIFFERENCE_VALUE_MAP:
+                raise ValueError(f"Unexpected value {body!r} for field 'body'")
+
+        # Faces are required when human presence is confirmed; contradictions
+        # are counted downstream rather than triggering regeneration here.
+        if safety_form.get("people") == "Y":
+            if "faces" not in safety_form:
+                raise ValueError("Missing required safety assessment field: faces")
+
+        if "faces" in safety_form:
+            faces = safety_form["faces"]
+            if not isinstance(faces, str) or faces not in TEXT_PRESENT_VALUE_MAP:
+                raise ValueError(f"Unexpected value {faces!r} for field 'faces'")
+
+        # People-related fields may be omitted when people == "N" to save tokens.
         if safety_form.get("people") != "N":
-            for field in ["demog", "misid_risk", "minors", "named_indiv"]:
+            for field in ["body", "demog", "misid_risk", "minors", "named_indiv"]:
                 if field not in safety_form:
                     raise ValueError(f"Missing required safety assessment field: {field}")
 
         # text_chars sub-fields are only required when text_chars.present != "N"
         text_chars = safety_form.get("text_chars", {})
         if isinstance(text_chars, dict) and text_chars.get("present") != "N":
-            for field in ["type", "legib", "sensitiv", "lang"]:
+            for field in ["type", "legib", "impair", "sensitiv", "lang"]:
                 if field not in text_chars:
                     raise ValueError(f"Missing required safety assessment field: text_chars.{field}")
+
+        if isinstance(text_chars, dict) and "impair" in text_chars:
+            impairment = text_chars["impair"]
+            if not isinstance(impairment, str) or impairment not in TEXT_IMPAIRMENT_VALUE_MAP:
+                raise ValueError(f"Unexpected value {impairment!r} for field 'text_chars.impair'")
+            if text_chars.get("present") != "N" and impairment == "NA":
+                raise ValueError("text_chars.impair cannot be NA when text is present")

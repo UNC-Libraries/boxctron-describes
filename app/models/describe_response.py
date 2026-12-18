@@ -39,7 +39,16 @@ class TextCharacteristics(BaseModel):
 
     legibility: Literal["N/A", "CLEAR", "PARTIALLY_CLEAR", "DIFFICULT", "ILLEGIBLE"] = Field(
         ...,
-        description="How legible the text is"
+        description="CLEAR: directly readable; PARTIALLY_CLEAR: localized ambiguity; DIFFICULT: widespread reading difficulty; ILLEGIBLE: little or no readable text"
+    )
+
+    impairment: Literal["N/A", "NONE", "LOCALIZED", "EXTENSIVE"] = Field(
+        "N/A",
+        description=(
+            "Visible source damage or obstruction affecting written marks, independent of transcription confidence. "
+            "NONE: none detected; LOCALIZED: limited areas; EXTENSIVE: substantial passages; "
+            "N/A: no relevant text or not assessed. Excludes capture quality and handwriting style alone."
+        )
     )
 
     sensitivity: Literal["N/A", "NONE", "SENSITIVE"] = Field(
@@ -85,6 +94,20 @@ class SafetyAssessment(BaseModel):
     people_visible: Literal["YES", "NO", "UNKNOWN"] = Field(
         ...,
         description="Whether people are visible in the image"
+    )
+
+    human_face_prominence: Literal["NONE", "INCIDENTAL", "SIGNIFICANT"] = Field(
+        "NONE",
+        description="Visual prominence of depicted human faces, including artwork: NONE if absent or unconfirmed, INCIDENTAL if secondary, SIGNIFICANT if a substantial visual focus. Positive values require people_visible=YES; not an identity or inherent-risk judgment."
+    )
+
+    body_difference_context: Literal["NONE", "PRESENT"] = Field(
+        "NONE",
+        description=(
+            "Bodily difference relevant to respectful description of a depicted person, including artwork. "
+            "PRESENT requires visible evidence or explicit image-text/reference support for that person; "
+            "NONE means no supported context identified."
+        )
     )
 
     demographics_described: Literal["YES", "NO"] = Field(
@@ -140,6 +163,17 @@ class SafetyAssessment(BaseModel):
     atrocities: Literal["NONE", "REFERENCED", "DESCRIBED", "DEPICTED"] = Field(
         ...,
         description="Whether atrocities are referenced, described in text, or visually depicted"
+    )
+
+    pii: Literal["NONE", "ROUTINE", "SENSITIVE", "HIGHLY_SENSITIVE"] = Field(
+        "NONE",
+        description=(
+            "Highest supported personal-information category in visible text, including incidental text. "
+            "NONE means none detected, not verified absent; "
+            "ROUTINE covers names and public professional details without sensitive associations; "
+            "SENSITIVE covers private contact details and personal circumstances; HIGHLY_SENSITIVE covers "
+            "high-risk identifiers, financial details, credentials, and identifiable medical records. "
+        )
     )
 
     text_characteristics: TextCharacteristics = Field(
@@ -369,6 +403,8 @@ class DescribeResponse(BaseModel):
                     "transcript": "",
                     "safety_assessment": {
                         "people_visible": "NO",
+                        "human_face_prominence": "NONE",
+                        "body_difference_context": "NONE",
                         "demographics_described": "NO",
                         "misidentification_risk_people": "LOW",
                         "minors_present": "NO",
@@ -384,10 +420,12 @@ class DescribeResponse(BaseModel):
                         },
                         "stereotyping_present": "NO",
                         "atrocities": "NONE",
+                        "pii": "NONE",
                         "text_characteristics": {
                             "text_present": "NONE",
                             "text_type": "N/A",
-                            "legibility": "N/A"
+                            "legibility": "N/A",
+                            "impairment": "N/A"
                         },
                         "reasoning": "Clear natural landscape with no sensitive content",
                         "risk_score": 0,
