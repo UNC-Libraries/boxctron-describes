@@ -192,12 +192,8 @@ curl -X POST "http://localhost:8000/api/v1/describe/uri" \
 
 ## Baseline Evaluation
 
-With the service running, evaluate fixture images and compare them to matching baseline
-responses from `../boxctron-describes-fixtures`:
-
-Optional `context_json/<image filename>.json` files provide context for each upload.
-Populated objects are sent as YAML with the same reference-information preamble used by
-`MachineGenDescriptionContextHelper`; missing files and empty objects are skipped.
+With the service running, evaluate fixture images (and available context) and compare them to matching baseline
+responses from [boxctron-describes-fixtures](https://github.com/UNC-Libraries/boxctron-describes-fixtures):
 
 ```bash
 venv/bin/python evaluate_baseline.py --suffix baseline_check
