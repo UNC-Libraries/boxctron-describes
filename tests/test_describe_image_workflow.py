@@ -52,6 +52,7 @@ def _make_desc_result(text_present="NONE", legibility="N/A"):
             "symbols_present": {"types": ["NONE"], "names": [], "misidentification_risk": "LOW"},
             "stereotyping_present": "NO",
             "atrocities": "NONE",
+            "pii": "NONE",
             "text_characteristics": {
                 "text_present": text_present,
                 "text_type": "N/A",
@@ -63,6 +64,42 @@ def _make_desc_result(text_present="NONE", legibility="N/A"):
         },
         "SAFETY_ASSESSMENT_REASONING": "No concerns.",
     }
+
+
+@pytest.mark.parametrize("impairment", ["NONE", "LOCALIZED", "EXTENSIVE"])
+@pytest.mark.asyncio
+async def test_impairment_preserved_without_changing_routing_or_score(
+    settings, mock_normalizer, mock_desc_service, mock_review_service, mock_transcribe_service, impairment
+):
+    desc_result = _make_desc_result(text_present="SIGNIFICANT", legibility="CLEAR")
+    desc_result["SAFETY_ASSESSMENT_FORM"]["text_characteristics"].update(
+        text_type="HANDWRITTEN_CURSIVE", sensitivity="NONE", impairment=impairment
+    )
+    mock_desc_service.generate_description.return_value = desc_result
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service, mock_transcribe_service)
+    baseline = _make_desc_result(text_present="SIGNIFICANT", legibility="CLEAR")
+    baseline["SAFETY_ASSESSMENT_FORM"]["text_characteristics"].update(text_type="HANDWRITTEN_CURSIVE", sensitivity="NONE")
+    original_score = workflow._parse_safety_assessment(baseline).risk_score
+    result = await workflow.process_image(Path("/tmp/img.jpg"), "img.jpg", "image/jpeg")
+    assert result.model_dump()["safety_assessment"]["text_characteristics"]["impairment"] == impairment
+    assert result.safety_assessment.risk_score == original_score
+    assert mock_review_service.generate_review_assessment.call_args.args[2]["text_characteristics"]["impairment"] == impairment
+    mock_transcribe_service.generate_description.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_transcription_preserves_source_impairment_with_clear_final_legibility(
+    settings, mock_normalizer, mock_desc_service, mock_review_service, mock_transcribe_service
+):
+    mock_desc_service.generate_description.return_value = _make_desc_result(text_present="SIGNIFICANT", legibility="PARTIALLY_CLEAR")
+    final = _make_transcribe_result()
+    final["SAFETY_ASSESSMENT_FORM"]["text_characteristics"]["impairment"] = "LOCALIZED"
+    mock_transcribe_service.generate_description.return_value = final
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service, mock_transcribe_service)
+    result = await workflow.process_image(Path("/tmp/img.jpg"), "img.jpg", "image/jpeg")
+    assert result.safety_assessment.text_characteristics.impairment == "LOCALIZED"
+    assert result.safety_assessment.text_characteristics.legibility == "CLEAR"
+    assert result.safety_assessment.image_quality == "UNIMPAIRED"
 
 
 def _make_transcribe_result():
@@ -152,15 +189,112 @@ async def test_transcribe_result_replaces_first_pass(
         text_present="SIGNIFICANT", legibility="DIFFICULT"
     )
     mock_transcribe_service.generate_description.return_value = _make_transcribe_result()
+    mock_desc_service.generate_description.return_value["SAFETY_ASSESSMENT_FORM"].update(
+        people_visible="YES", human_face_prominence="INCIDENTAL", body_difference_context="NONE", pii="ROUTINE"
+    )
+    mock_transcribe_service.generate_description.return_value["SAFETY_ASSESSMENT_FORM"].update(
+        people_visible="YES", human_face_prominence="SIGNIFICANT", body_difference_context="PRESENT", pii="HIGHLY_SENSITIVE"
+    )
 
     workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service, mock_transcribe_service)
     result = await workflow.process_image(Path("/tmp/img.jpg"), "img.jpg", "image/jpeg")
 
     assert result.transcript == "Transcribed text from second pass"
     assert result.full_description == "Better description from transcribe model"
+    assert result.safety_assessment.human_face_prominence == "SIGNIFICANT"
+    assert result.safety_assessment.body_difference_context == "PRESENT"
+    assert mock_review_service.generate_review_assessment.call_args.args[2]["body_difference_context"] == "PRESENT"
+    assert result.safety_assessment.pii == "HIGHLY_SENSITIVE"
+    assert mock_review_service.generate_review_assessment.call_args.args[2]["pii"] == "HIGHLY_SENSITIVE"
     assert result.safety_assessment.transcript_statistics.legible_word_count == 5
     assert result.safety_assessment.transcript_statistics.illegible_segment_count == 0
     assert result.safety_assessment.full_description_transcript_statistics.legible_word_count == 2
+
+
+@pytest.mark.parametrize("pii", ["NONE", "ROUTINE", "SENSITIVE", "HIGHLY_SENSITIVE"])
+@pytest.mark.asyncio
+async def test_pii_preserved_without_people_or_prominent_text(
+    settings, mock_normalizer, mock_desc_service, mock_review_service, pii
+):
+    desc_result = _make_desc_result()
+    desc_result["SAFETY_ASSESSMENT_FORM"]["pii"] = pii
+    mock_desc_service.generate_description.return_value = desc_result
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service)
+
+    result = await workflow.process_image(Path("/tmp/img.jpg"), "img.jpg", "image/jpeg")
+
+    safety = result.model_dump()["safety_assessment"]
+    assert safety["pii"] == pii
+    assert safety["inconsistency_count"] == 0
+    assert mock_review_service.generate_review_assessment.call_args.args[2]["pii"] == pii
+
+
+@pytest.mark.parametrize("faces", ["NONE", "INCIDENTAL", "SIGNIFICANT"])
+def test_face_prominence_preserved_in_response(
+    settings, mock_normalizer, mock_desc_service, mock_review_service, faces
+):
+    desc_result = _make_desc_result()
+    desc_result["SAFETY_ASSESSMENT_FORM"].update(people_visible="YES", human_face_prominence=faces)
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service)
+    assessment = workflow._parse_safety_assessment(desc_result)
+    assert assessment.model_dump()["human_face_prominence"] == faces
+    assert assessment.inconsistency_count == 0
+    assert assessment.risk_score > 0
+
+
+@pytest.mark.parametrize("body", ["NONE", "PRESENT"])
+@pytest.mark.asyncio
+async def test_body_context_preserved_in_response_and_review(
+    settings, mock_normalizer, mock_desc_service, mock_review_service, body
+):
+    desc_result = _make_desc_result()
+    desc_result["SAFETY_ASSESSMENT_FORM"].update(people_visible="YES", body_difference_context=body)
+    mock_desc_service.generate_description.return_value = desc_result
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service)
+
+    result = await workflow.process_image(Path("/tmp/img.jpg"), "img.jpg", "image/jpeg")
+
+    assert result.model_dump()["safety_assessment"]["body_difference_context"] == body
+    assert result.safety_assessment.inconsistency_count == 0
+    assert mock_review_service.generate_review_assessment.call_args.args[2]["body_difference_context"] == body
+    assert result.review_assessment.biased_language == "NO"
+    assert result.review_assessment.source_content_warnings == []
+    assert result.review_assessment.risk_score == 0
+
+
+def test_omitted_body_context_defaults_in_response(
+    settings, mock_normalizer, mock_desc_service, mock_review_service
+):
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service)
+    assessment = workflow._parse_safety_assessment(_make_desc_result())
+    assert assessment.model_dump()["body_difference_context"] == "NONE"
+
+
+@pytest.mark.parametrize("people", ["NO", "UNKNOWN"])
+def test_inconsistent_body_context_preserved_and_counted(
+    settings, mock_normalizer, mock_desc_service, mock_review_service, people
+):
+    desc_result = _make_desc_result()
+    desc_result["SAFETY_ASSESSMENT_FORM"].update(people_visible=people, body_difference_context="PRESENT")
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service)
+    assessment = workflow._parse_safety_assessment(desc_result)
+    assert assessment.body_difference_context == "PRESENT"
+    assert assessment.inconsistency_count == 1
+    mock_desc_service.generate_description.assert_not_called()
+
+
+@pytest.mark.parametrize("people", ["NO", "UNKNOWN"])
+@pytest.mark.parametrize("faces", ["INCIDENTAL", "SIGNIFICANT"])
+def test_inconsistent_faces_preserved_and_counted(
+    settings, mock_normalizer, mock_desc_service, mock_review_service, people, faces
+):
+    desc_result = _make_desc_result()
+    desc_result["SAFETY_ASSESSMENT_FORM"].update(people_visible=people, human_face_prominence=faces)
+    workflow = _build_workflow(settings, mock_normalizer, mock_desc_service, mock_review_service)
+    assessment = workflow._parse_safety_assessment(desc_result)
+    assert assessment.human_face_prominence == faces
+    assert assessment.inconsistency_count == 1
+    mock_desc_service.generate_description.assert_not_called()
 
 
 @pytest.mark.parametrize(

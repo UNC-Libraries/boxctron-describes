@@ -91,6 +91,7 @@ def mock_llm_responses():
                     },
                     "stereotyping": "N",
                     "atrocities": "0",
+                    "pii": "0",
                     "text_chars": {
                         "present": "N"
                     },

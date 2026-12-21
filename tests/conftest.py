@@ -62,6 +62,7 @@ def mock_description_result():
             ),
             stereotyping_present="NO",
             atrocities="NONE",
+            pii="NONE",
             text_characteristics=TextCharacteristics(
                 text_present="NONE",
                 text_type="N/A",

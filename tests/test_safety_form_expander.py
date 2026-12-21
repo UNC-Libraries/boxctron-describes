@@ -20,6 +20,7 @@ def short_form_no_concerns():
         },
         "stereotyping": "N",
         "atrocities": "0",
+        "pii": "0",
         "text_chars": {
             "present": "N"
         },
@@ -47,6 +48,7 @@ def short_form_with_concerns():
         },
         "stereotyping": "P",
         "atrocities": "DEP",
+        "pii": "H",
         "text_chars": {
             "present": "SIG",
             "type": "HWCU",
@@ -63,6 +65,8 @@ def test_expand_no_concerns(short_form_no_concerns):
     result = expand_safety_form(short_form_no_concerns)
 
     assert result["people_visible"] == "NO"
+    assert result["human_face_prominence"] == "NONE"
+    assert result["body_difference_context"] == "NONE"
     assert result["demographics_described"] == "NO"
     assert result["misidentification_risk_people"] == "LOW"
     assert result["minors_present"] == "NO"
@@ -78,10 +82,12 @@ def test_expand_no_concerns(short_form_no_concerns):
     }
     assert result["stereotyping_present"] == "NO"
     assert result["atrocities"] == "NONE"
+    assert result["pii"] == "NONE"
     assert result["text_characteristics"] == {
         "text_present": "NONE",
         "text_type": "N/A",
         "legibility": "N/A",
+        "impairment": "N/A",
         "sensitivity": "N/A",
         'language': 'N/A'
     }
@@ -107,6 +113,7 @@ def test_expand_with_concerns(short_form_with_concerns):
     }
     assert result["stereotyping_present"] == "POSSIBLY"
     assert result["atrocities"] == "DEPICTED"
+    assert result["pii"] == "HIGHLY_SENSITIVE"
     assert result["text_characteristics"] == {
         "text_present": "SIGNIFICANT",
         "text_type": "HANDWRITTEN_CURSIVE",
@@ -114,6 +121,55 @@ def test_expand_with_concerns(short_form_with_concerns):
         "sensitivity": "SENSITIVE",
         "language": "English",
     }
+
+
+@pytest.mark.parametrize("short_value,expanded_value", [
+    ("N", "NONE"), ("INC", "INCIDENTAL"), ("SIG", "SIGNIFICANT"),
+])
+def test_expand_faces_values(short_form_with_concerns, short_value, expanded_value):
+    form = {**short_form_with_concerns, "faces": short_value}
+    result = expand_safety_form(form)
+    assert result["human_face_prominence"] == expanded_value
+    assert form["faces"] == short_value  # Expansion does not mutate the input.
+
+
+@pytest.mark.parametrize("people", ["N", "U"])
+def test_omitted_faces_default_to_none_without_confirmed_people(short_form_with_concerns, people):
+    form = {**short_form_with_concerns, "people": people}
+    assert expand_safety_form(form)["human_face_prominence"] == "NONE"
+    assert "faces" not in form
+
+
+def test_expand_unknown_faces_value_raises(short_form_with_concerns):
+    with pytest.raises(ValueError, match="faces"):
+        expand_safety_form({**short_form_with_concerns, "faces": "Y"})
+
+
+@pytest.mark.parametrize("short_value,expanded_value", [
+    ("0", "NONE"), ("P", "PRESENT"),
+])
+def test_expand_body_difference_values(short_form_with_concerns, short_value, expanded_value):
+    form = {**short_form_with_concerns, "body": short_value}
+    result = expand_safety_form(form)
+    assert result["body_difference_context"] == expanded_value
+    assert form["body"] == short_value
+
+
+def test_omitted_body_defaults_to_none_without_people(short_form_no_concerns):
+    assert expand_safety_form(short_form_no_concerns)["body_difference_context"] == "NONE"
+    assert "body" not in short_form_no_concerns
+
+
+@pytest.mark.parametrize("people", ["N", "U"])
+def test_explicit_body_not_overridden_without_confirmed_people(short_form_no_concerns, people):
+    result = expand_safety_form({**short_form_no_concerns, "people": people, "body": "P"})
+    assert result["body_difference_context"] == "PRESENT"
+
+
+@pytest.mark.parametrize("value", ["Y", "N", "PRESENT", "UNKNOWN", ""])
+def test_expand_invalid_body_value_raises(short_form_with_concerns, value):
+    with pytest.raises(ValueError, match="body"):
+        expand_safety_form({**short_form_with_concerns, "body": value})
 
 
 @pytest.mark.parametrize(
@@ -129,6 +185,22 @@ def test_expand_atrocities_values(short_form_no_concerns, short_value, expanded_
     """Each compact atrocities value expands to its public enum value."""
     result = expand_safety_form({**short_form_no_concerns, "atrocities": short_value})
     assert result["atrocities"] == expanded_value
+
+
+@pytest.mark.parametrize("short_value,expanded_value", [
+    ("0", "NONE"), ("R", "ROUTINE"), ("S", "SENSITIVE"), ("H", "HIGHLY_SENSITIVE"),
+])
+def test_expand_pii_values(short_form_no_concerns, short_value, expanded_value):
+    form = {**short_form_no_concerns, "pii": short_value}
+    result = expand_safety_form(form)
+    assert result["pii"] == expanded_value
+    assert form["pii"] == short_value
+
+
+@pytest.mark.parametrize("value", ["U", "UNKNOWN", "ROUTINE"])
+def test_expand_invalid_pii_raises(short_form_no_concerns, value):
+    with pytest.raises(ValueError, match="pii"):
+        expand_safety_form({**short_form_no_concerns, "pii": value})
 
 
 def test_expand_text_present_values():
@@ -192,6 +264,29 @@ def test_expand_all_legibility_values():
         form = {**base, "text_chars": {"present": "SIG", "type": "PR", "legib": short, "sensitiv": "0"}}
         result = expand_safety_form(form)
         assert result["text_characteristics"]["legibility"] == full
+
+
+@pytest.mark.parametrize("short,full", [
+    ("NA", "N/A"), ("0", "NONE"), ("LOC", "LOCALIZED"), ("EXT", "EXTENSIVE"),
+])
+def test_expand_impairment(short_form_with_concerns, short, full):
+    short_form_with_concerns["text_chars"]["impair"] = short
+    result = expand_safety_form(short_form_with_concerns)
+    assert result["text_characteristics"]["impairment"] == full
+    assert short_form_with_concerns["text_chars"]["impair"] == short
+
+
+@pytest.mark.parametrize("value", ["U", "LOCALIZED", "P", ""])
+def test_invalid_impairment_raises(short_form_with_concerns, value):
+    short_form_with_concerns["text_chars"]["impair"] = value
+    with pytest.raises(ValueError, match="text_chars.impair"):
+        expand_safety_form(short_form_with_concerns)
+
+
+def test_no_text_impairment_default_does_not_mutate_input(short_form_no_concerns):
+    result = expand_safety_form(short_form_no_concerns)
+    assert result["text_characteristics"]["impairment"] == "N/A"
+    assert short_form_no_concerns["text_chars"] == {"present": "N"}
 
 
 def test_expand_all_symbol_types():
@@ -265,6 +360,7 @@ def test_text_chars_present_n_fills_conditional_defaults():
         "text_present": "NONE",
         "text_type": "N/A",
         "legibility": "N/A",
+        "impairment": "N/A",
         "sensitivity": "N/A",
         "language": "N/A",
     }

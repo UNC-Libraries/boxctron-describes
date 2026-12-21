@@ -215,6 +215,10 @@ The script uses `HOST`, `PORT`, `API_KEYS`, and `LITELLM_EVALUATION_*` from `.en
 It writes generated responses, per-image comparisons, and an overall assessment beneath
 `output/<run_id>/`.
 
+## Field definitions
+
+See [fields_definitions.md](fields_definitions.md) for definitions of the safety and review fields returned by the application.
+
 ## Running Tests
 
 ```bash

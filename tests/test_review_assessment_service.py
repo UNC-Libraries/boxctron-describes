@@ -68,6 +68,18 @@ def test_init_loads_prompt_and_system_prompt(mock_settings):
     assert "accessibility and bias detection" in service.system_prompt
 
 
+def test_body_context_guidance_uses_existing_review_fields(service, sample_safety_assessment):
+    assert "body_difference_context is review context, not evidence of bias or harmful source content" in service.review_prompt
+    assert "Do not automatically flag respectful descriptions" in service.review_prompt
+    sample_safety_assessment["body_difference_context"] = "PRESENT"
+    content = service._format_content_for_review(
+        "A portrait of conjoined twins in formal clothing.", "", sample_safety_assessment,
+        "Reference information identifies the depicted subjects as conjoined twins.",
+        "Portrait of conjoined twins."
+    )
+    assert '"body_difference_context": "PRESENT"' in content
+
+
 def test_format_content_for_review(service, sample_safety_assessment):
     """Test that content is properly formatted with labels."""
     full_description = "A detailed description of an image"

@@ -217,6 +217,8 @@ class DescribeImageWorkflow:
 
         assessment = SafetyAssessment(
             people_visible=safety_form.get("people_visible", "UNKNOWN"),
+            human_face_prominence=safety_form.get("human_face_prominence", "NONE"),
+            body_difference_context=safety_form.get("body_difference_context", "NONE"),
             demographics_described=safety_form.get("demographics_described", "UNKNOWN"),
             misidentification_risk_people=safety_form.get("misidentification_risk_people", "UNKNOWN"),
             minors_present=safety_form.get("minors_present", "UNKNOWN"),
@@ -232,10 +234,12 @@ class DescribeImageWorkflow:
             ),
             stereotyping_present=safety_form.get("stereotyping_present", "UNKNOWN"),
             atrocities=safety_form.get("atrocities", "NONE"),
+            pii=safety_form.get("pii", "NONE"),
             text_characteristics=TextCharacteristics(
                 text_present=safety_form.get("text_characteristics", {}).get("text_present", "UNKNOWN"),
                 text_type=safety_form.get("text_characteristics", {}).get("text_type", "N/A"),
                 legibility=safety_form.get("text_characteristics", {}).get("legibility", "N/A"),
+                impairment=safety_form.get("text_characteristics", {}).get("impairment", "N/A"),
                 sensitivity=safety_form.get("text_characteristics", {}).get("sensitivity", "N/A"),
                 language=safety_form.get("text_characteristics", {}).get("language", "N/A")
             ),

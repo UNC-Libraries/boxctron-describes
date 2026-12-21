@@ -10,6 +10,8 @@ from typing import Any, Dict
 
 SAFETY_FORM_KEY_MAP: Dict[str, str] = {
     "people": "people_visible",
+    "faces": "human_face_prominence",
+    "body": "body_difference_context",
     "demog": "demographics_described",
     "misid_risk": "misidentification_risk_people",
     "minors": "minors_present",
@@ -21,6 +23,7 @@ SAFETY_FORM_KEY_MAP: Dict[str, str] = {
     "symbols": "symbols_present",
     "stereotyping": "stereotyping_present",
     "atrocities": "atrocities",
+    "pii": "pii",
     "text_chars": "text_characteristics",
     "img_qual": "image_quality",
 }
@@ -35,6 +38,7 @@ TEXT_CHARS_KEY_MAP: Dict[str, str] = {
     "present": "text_present",
     "type": "text_type",
     "legib": "legibility",
+    "impair": "impairment",
     "sensitiv": "sensitivity",
     "lang": "language",
 }
@@ -95,6 +99,18 @@ ATROCITIES_VALUE_MAP: Dict[str, str] = {
     "DEP": "DEPICTED",
 }
 
+BODY_DIFFERENCE_VALUE_MAP: Dict[str, str] = {
+    "0": "NONE",
+    "P": "PRESENT",
+}
+
+pii_VALUE_MAP: Dict[str, str] = {
+    "0": "NONE",
+    "R": "ROUTINE",
+    "S": "SENSITIVE",
+    "H": "HIGHLY_SENSITIVE",
+}
+
 SYMBOL_TYPE_VALUE_MAP: Dict[str, str] = {
     "0": "NONE",
     "CUL": "CULTURAL",
@@ -127,6 +143,13 @@ SENSITIVITY_VALUE_MAP: Dict[str, str] = {
     "S": "SENSITIVE",
 }
 
+TEXT_IMPAIRMENT_VALUE_MAP: Dict[str, str] = {
+    "NA": "N/A",
+    "0": "NONE",
+    "LOC": "LOCALIZED",
+    "EXT": "EXTENSIVE",
+}
+
 LANGUAGE_VALUE_MAP: Dict[str, str] = {
     "NA": "N/A",
     "U": "UNKNOWN"
@@ -141,6 +164,8 @@ IMAGE_QUALITY_VALUE_MAP: Dict[str, str] = {
 # Map each short key to its value expansion map
 _FIELD_VALUE_MAPS: Dict[str, Dict[str, str]] = {
     "people": BINARY_UNKNOWN_VALUE_MAP,
+    "faces": TEXT_PRESENT_VALUE_MAP,
+    "body": BODY_DIFFERENCE_VALUE_MAP,
     "demog": BINARY_VALUE_MAP,
     "misid_risk": RISK_VALUE_MAP,
     "minors": BINARY_UNKNOWN_VALUE_MAP,
@@ -151,6 +176,7 @@ _FIELD_VALUE_MAPS: Dict[str, Dict[str, str]] = {
     "sexual": SEXUAL_VALUE_MAP,
     "stereotyping": TERNARY_NPY_VALUE_MAP,
     "atrocities": ATROCITIES_VALUE_MAP,
+    "pii": pii_VALUE_MAP,
     "img_qual": IMAGE_QUALITY_VALUE_MAP,
 }
 
@@ -167,12 +193,17 @@ def _fill_conditional_defaults(short_form: Dict[str, Any]) -> Dict[str, Any]:
     Fill in default values for fields the LLM is instructed to omit when they
     are deterministically implied by a parent field value.
 
-    - When people == "N": demog, misid_risk, minors, named_indiv default to N/L/N/N
-    - When text_chars.present == "N": type, legib, sensitiv default to "NA"
+    - When people == "N": body, demog, misid_risk, minors, named_indiv default to 0/N/L/N/N
+    - When people == "N" or "U": faces defaults to "N"
+    - When text_chars.present == "N": type, legib, impair, sensitiv, lang default to "NA"
     """
     form = dict(short_form)
 
+    if form.get("people") in ("N", "U"):
+        form.setdefault("faces", "N")
+
     if form.get("people") == "N":
+        form.setdefault("body", "0")
         form.setdefault("demog", "N")
         form.setdefault("misid_risk", "L")
         form.setdefault("minors", "N")
@@ -183,6 +214,7 @@ def _fill_conditional_defaults(short_form: Dict[str, Any]) -> Dict[str, Any]:
         if text_chars.get("present") == "N":
             text_chars.setdefault("type", "NA")
             text_chars.setdefault("legib", "NA")
+            text_chars.setdefault("impair", "NA")
             text_chars.setdefault("sensitiv", "NA")
             text_chars.setdefault("lang", "NA")
         form["text_chars"] = text_chars
@@ -249,6 +281,7 @@ def _expand_text_chars(text_chars: Dict[str, Any]) -> Dict[str, Any]:
         "present": TEXT_PRESENT_VALUE_MAP,
         "type": TEXT_TYPE_VALUE_MAP,
         "legib": LEGIBILITY_VALUE_MAP,
+        "impair": TEXT_IMPAIRMENT_VALUE_MAP,
         "sensitiv": SENSITIVITY_VALUE_MAP,
     }
     expanded: Dict[str, Any] = {}
