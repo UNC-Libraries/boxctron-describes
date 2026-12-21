@@ -2,17 +2,65 @@ from pathlib import Path
 
 import json
 import argparse
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
+import httpx
 import pytest
+import yaml
 
+import evaluate_baseline
 from evaluate_baseline import (
+    CONTEXT_PROMPT,
     build_api_url,
     get_comparable_result,
     get_image_paths,
     load_completed_comparison,
     load_baseline_result,
+    load_context,
     positive_integer,
 )
+
+
+def test_load_context_includes_preamble_and_yaml(tmp_path: Path):
+    context_path = tmp_path / "image.jpg.json"
+    context = {
+        "item": {"title": "postcard. В.Т.", "subjects": ["Churches", "Soldiers"]},
+        "work": {"title": "Postcard"},
+        "collection_title": "Collection",
+        "folder_titles": ["Folder"],
+    }
+    context_path.write_text(json.dumps(context), encoding="utf-8")
+
+    result = load_context(context_path)
+
+    expected_preamble = (
+        "Use the reference information below to identify specific named subjects, locations, "
+        "or creators where you can do so with reasonable confidence. Where context is ambiguous "
+        "or the item may not be closely related to its parent collection, hedge appropriately."
+    )
+    assert CONTEXT_PROMPT == expected_preamble
+    assert result.startswith(expected_preamble + "\n---\n")
+    assert yaml.safe_load(result[len(expected_preamble) + 1:]) == context
+    assert "postcard. В.Т." in result
+
+
+def test_load_context_skips_missing_and_empty_files(tmp_path: Path):
+    context_path = tmp_path / "context_json" / "image.jpg.json"
+    assert load_context(context_path) is None
+
+    context_path.parent.mkdir()
+    context_path.write_text("{}", encoding="utf-8")
+    assert load_context(context_path) is None
+
+
+@pytest.mark.parametrize("content, message", [("invalid", "invalid JSON"), ("[]", "an object")])
+def test_load_context_rejects_invalid_files(tmp_path: Path, content: str, message: str):
+    context_path = tmp_path / "image.jpg.json"
+    context_path.write_text(content, encoding="utf-8")
+
+    with pytest.raises(ValueError, match=message):
+        load_context(context_path)
 
 
 def test_build_api_url_uses_configured_host_and_port():

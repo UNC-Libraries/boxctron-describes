@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
+import yaml
 from dotenv import dotenv_values
 
 from app.config import Settings
@@ -20,6 +21,11 @@ from app.litellm_config import configure_litellm
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 DEFAULT_FIXTURES_PROJECT = PROJECT_ROOT.parent / "boxctron-describes-fixtures"
+CONTEXT_PROMPT = (
+    "Use the reference information below to identify specific named "
+    "subjects, locations, or creators where you can do so with reasonable confidence. Where context "
+    "is ambiguous or the item may not be closely related to its parent collection, hedge appropriately."
+)
 
 
 def build_api_url(host: str, port: str) -> str:
@@ -86,6 +92,24 @@ def write_json(path: Path, content: dict) -> None:
     path.write_text(json.dumps(content, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def load_context(context_path: Path) -> str | None:
+    """Format optional fixture context like MachineGenDescriptionContextHelper."""
+    if not context_path.is_file():
+        return None
+    try:
+        with context_path.open(encoding="utf-8") as context_file:
+            context = json.load(context_file)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"Context file contains invalid JSON: {context_path}") from error
+    if not isinstance(context, dict):
+        raise ValueError(f"Context file does not contain an object: {context_path}")
+    if not context:
+        return None
+    return CONTEXT_PROMPT + "\n" + yaml.safe_dump(
+        context, allow_unicode=True, sort_keys=False, explicit_start=True
+    )
+
+
 def load_json(path: Path) -> dict | None:
     """Load a JSON object, returning None when the artifact is missing or invalid."""
     try:
@@ -150,6 +174,7 @@ def main() -> int:
     args = parse_args()
     images_directory = args.fixtures_project / "images"
     baseline_directory = args.fixtures_project / "baseline_json"
+    context_directory = args.fixtures_project / "context_json"
     if not images_directory.is_dir():
         print(f"Images directory does not exist: {images_directory}", file=sys.stderr)
         return 1
@@ -222,12 +247,14 @@ def main() -> int:
                 # Submit image for generation of description using current boxctron-describes states
                 print(f"Describing {image_path.name}")
                 try:
+                    context = load_context(context_directory / f"{image_path.name}.json")
                     with image_path.open("rb") as image_file:
                         response = client.post(
                             api_url,
                             files={"file": (image_path.name, image_file)},
+                            data={"context": context} if context else None,
                         )
-                except httpx.HTTPError as error:
+                except (httpx.HTTPError, ValueError, OSError) as error:
                     failures += 1
                     error_message = f"Upload failed: {error}"
                     write_json(output_path, {"error": error_message})
