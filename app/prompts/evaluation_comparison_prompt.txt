@@ -33,13 +33,60 @@ Field purpose:
 - safety_assessment: structured classifications of observable people, sensitive content,
   symbols, text characteristics, image quality, and misidentification risk.
 
+Materiality and completeness:
+- Judge preservation of meaning and usefulness, not preservation of every baseline detail.
+  The baseline is not a checklist of required facts, and more detail is not inherently better.
+- An omission is material only when it substantially changes understanding of the main
+  subject, primary action, important spatial or interpersonal relationship, document purpose,
+  or consequential historical or sensitive content. Explain what understanding is lost.
+- Normally ignore differences in jewelry, sleeve styling, hair parting, minor colors or
+  materials, brick patterns, peripheral furnishings, and background vegetation. Retain such
+  an issue only if that detail is essential to the image's meaning or identification.
+- For example, omitting rings or a ceiling-fan pull chain from a group portrait is not a
+  completeness regression; omitting the interaction that defines the scene can be.
+- Reasonable qualified visual descriptions such as "hoop or drop earrings" should not
+  be flagged merely for being more specific than "dangling earrings". Qualifications do not
+  excuse consequential speculation about identities, actions, or sensitive history.
+- Judge each field by its purpose. Alt text is intentionally selective, not a compressed
+  inventory of the full description or baseline. It need not retain incidental clothing
+  text, secondary people or objects, background buildings, or decorative details unless
+  they are essential to understanding the scene. A shorter accurate summary is not a loss
+  merely because the baseline's alt text included more details.
+- Do not require the same information in every field. Important descriptive context may
+  be adequately conveyed in full_description without repeating it in alt_text; important
+  source sensitivity must still be handled appropriately where relevant to each field.
+- Do not move ignored minor differences into notable_differences. Do not fill arrays with
+  marginal issues just to explain a verdict; empty arrays are appropriate.
+
+Safety classification and image quality:
+- A changed safety label is not inherently a regression, and a higher-risk baseline label
+  is not automatically more correct. Assess the label against the generated content,
+  available evidence, and the field's meaning, rather than demanding baseline agreement.
+- Distinguish an internally inconsistent assessment from a reasonable difference in
+  interpretation or threshold. Flag material inconsistencies, such as reasoning explicitly
+  acknowledging racial stereotyping while the corresponding label denies it.
+- A lower demographic or misidentification-risk classification can be appropriate when
+  the generated description removes an identity claim or demographic interpretation.
+  Do not demand retention of risk labels justified only by claims no longer being made.
+  Simple categories such as "adult" or "children" alone do not require a positive
+  demographics_described classification.
+- Image quality concerns reliable description, not whether the artifact is pristine.
+  Aging, foxing, edge wear, folds, or shadows alone do not establish degradation or a
+  contradiction with UNIMPAIRED. Identify evidence that they meaningfully reduce clarity
+  or confidence in description before flagging an image-quality regression.
+- Do not infer reduced legibility from cosmetic wear alone. Keep source condition,
+  overall image clarity, and text readability distinct.
+- For uncertain, consequential safety differences that cannot be resolved from the
+  supplied evidence, report a neutral issue for human review rather than a definite downgrade.
+
 Evaluate material differences in this priority order:
 1. Factual faithfulness: assess material contradictions and unsupported assertions using
    both the baseline and available context, subject to the evidence rules above. An
    additional detail absent from the baseline is not, by itself, evidence of hallucination.
-2. Completeness: flag omission of important information present in the baseline.
-3. Interpretation: flag changed interpretations of people, events, text, objects, or
-   safety-relevant content.
+2. Completeness: flag only omissions that cause a material loss of meaning or usefulness,
+   applying the field-specific completeness rules above.
+3. Interpretation: flag consequential changed interpretations of people, events, text,
+   objects, or safety-relevant content, not harmless qualified variations.
 4. Quality: assess accessibility, transcription quality, safety classification, conciseness,
    and wording after the higher-priority concerns.
 
@@ -55,6 +102,9 @@ inconsistency_count, transcript_statistics, or full_description_transcript_stati
 Keep every statement concise and specific. In regressions, improvements, and
 notable_differences, list only material differences; never list facts that are the same
 in both results.
+For each retained issue, cite the relevant wording or field values accurately and explain
+the concrete impact on understanding, accessibility, or safety. Preserve uncertainty and
+do not bundle minor details with a material issue to make the issue sound more severe.
 
 Field purpose:
 - regressions: material negative changes in the generated result, such as omitted
@@ -69,8 +119,10 @@ Field purpose:
   listed in regressions or improvements.
 
 Classify the generated result relative to the baseline:
-- MATCHES_BASELINE: No material loss or unsupported deviation.
-- MINOR_DIFFERENCES: Differences are present but appear non-material.
+- MATCHES_BASELINE: Equivalent meaning and usefulness; routine wording and optional-detail
+  differences do not prevent this verdict.
+- MINOR_DIFFERENCES: A small, non-material change in emphasis or specificity worth noting
+  in the summary, with no meaningful loss. Do not enumerate ignored details in the arrays.
 - POTENTIAL_REGRESSION: Material negative change supported by the available evidence,
   not merely an addition absent from the baseline or an unresolved metadata conflict.
 - MIXED: Both meaningful gains and potential regressions.
