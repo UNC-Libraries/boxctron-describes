@@ -2,6 +2,8 @@
 import json
 from unittest.mock import Mock, patch
 
+import pytest
+
 from app.config import Settings
 from app.services.evaluation_service import EvaluationService
 
@@ -27,8 +29,9 @@ def mock_response(content: str) -> Mock:
     return response
 
 
+@pytest.mark.parametrize("context", [None, "", "Reference information\n---\nwork:\n  title: Little Carl\n"])
 @patch("app.services.evaluation_service.completion")
-def test_compare_results_returns_structured_assessment(mock_completion):
+def test_compare_results_returns_structured_assessment(mock_completion, context):
     mock_completion.return_value = mock_response(
         json.dumps(
             {
@@ -45,6 +48,7 @@ def test_compare_results_returns_structured_assessment(mock_completion):
     result = service.compare_results(
         {"full_description": "Baseline", "alt_text": "Baseline", "transcript": "", "safety_assessment": {}},
         {"full_description": "Generated", "alt_text": "Generated", "transcript": "", "safety_assessment": {}},
+        context=context,
     )
 
     assert result["verdict"] == "MATCHES_BASELINE"
@@ -53,6 +57,11 @@ def test_compare_results_returns_structured_assessment(mock_completion):
     assert "response_format" in call_args
     assert "BASELINE_RESULT:" in call_args["messages"][1]["content"]
     assert "GENERATED_RESULT:" in call_args["messages"][1]["content"]
+    message = call_args["messages"][1]["content"]
+    if context:
+        assert message.endswith(f"\n\nREFERENCE_CONTEXT:\n{context}")
+    else:
+        assert "\n\nREFERENCE_CONTEXT:\n" not in message
 
 
 @patch("app.services.evaluation_service.completion")
@@ -96,3 +105,21 @@ def test_comparison_prompt_excludes_derived_statistics_and_unchanged_content():
     assert "full_description: a detailed account" in prompt
     assert "Do not repeat an issue already" in prompt
     assert "ignore non-semantic formatting differences" in prompt
+
+
+def test_comparison_prompt_distinguishes_context_support_from_visual_verification():
+    prompt = EvaluationService(build_settings()).comparison_prompt
+
+    assert "Context-supported statements must not be labeled unsupported" in prompt
+    assert "do not automatically prefer it over the baseline" in prompt
+    assert "neutral evidence conflict in notable_differences" in prompt
+    assert "A caption mentioning children does not establish" in prompt
+    assert "Do not treat metadata text as proof of a verbatim image transcription" in prompt
+    assert "do not rewrite uncertainty as a definitive assertion" in prompt
+
+
+def test_overall_prompt_preserves_evidence_conflicts():
+    prompt = EvaluationService(build_settings()).overall_prompt
+
+    assert "unresolved baseline/metadata conflicts" in prompt
+    assert "context-supported additions as hallucinations" in prompt

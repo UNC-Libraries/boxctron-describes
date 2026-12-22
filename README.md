@@ -195,6 +195,11 @@ curl -X POST "http://localhost:8000/api/v1/describe/uri" \
 With the service running, evaluate fixture images (and available context) and compare them to matching baseline
 responses from [boxctron-describes-fixtures](https://github.com/UNC-Libraries/boxctron-describes-fixtures):
 
+Optional `context_json/<image filename>.json` files supply reference information to both
+description generation and baseline comparison; missing files and empty objects are skipped.
+Comparisons distinguish metadata-supported additions from unresolved conflicts with the
+baseline, since neither metadata nor baseline descriptions are guaranteed to be correct.
+
 ```bash
 venv/bin/python evaluate_baseline.py --suffix baseline_check
 ```
@@ -206,6 +211,9 @@ venv/bin/python evaluate_baseline.py /path/to/fixtures --limit 2 --suffix smoke_
 ```
 
 Resume a prior run to retry only failed or missing descriptions and comparisons:
+
+Successful comparisons are reused, so resuming does not re-evaluate them with updated
+prompts or context.
 
 ```bash
 venv/bin/python evaluate_baseline.py --resume output/20261030092816_smoke_test

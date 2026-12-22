@@ -28,8 +28,14 @@ class EvaluationService:
             encoding="utf-8"
         )
 
-    def compare_results(self, baseline_result: dict[str, Any], generated_result: dict[str, Any]) -> dict[str, Any]:
-        """Compare one generated result against its fixture baseline."""
+    def compare_results(
+        self,
+        baseline_result: dict[str, Any],
+        generated_result: dict[str, Any],
+        context: str | None = None,
+    ) -> dict[str, Any]:
+        """Compare results using the optional reference context supplied for generation."""
+        context_section = f"\n\nREFERENCE_CONTEXT:\n{context}" if context else ""
         messages = [
             {
                 "role": "system",
@@ -41,6 +47,7 @@ class EvaluationService:
                     f"{self.comparison_prompt}\n\nBASELINE_RESULT:\n"
                     f"{json.dumps(baseline_result, indent=2, ensure_ascii=False)}\n\n"
                     f"GENERATED_RESULT:\n{json.dumps(generated_result, indent=2, ensure_ascii=False)}"
+                    f"{context_section}"
                 ),
             },
         ]

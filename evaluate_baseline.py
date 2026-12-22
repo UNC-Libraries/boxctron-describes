@@ -243,6 +243,7 @@ def main() -> int:
 
             description_updated = content is None
             comparisons_updated = comparisons_updated or description_updated
+            context = None
             if content is None:
                 # Submit image for generation of description using current boxctron-describes states
                 print(f"Describing {image_path.name}")
@@ -294,9 +295,13 @@ def main() -> int:
                 continue
 
             try:
+                if not description_updated:
+                    context = load_context(context_directory / f"{image_path.name}.json")
                 baseline_result = load_baseline_result(baseline_directory / f"{image_path.name}.json")
                 generated_result = get_comparable_result(content)
-                comparison = evaluation_service.compare_results(baseline_result, generated_result)
+                comparison = evaluation_service.compare_results(
+                    baseline_result, generated_result, context=context
+                )
             except Exception as error:
                 failures += 1
                 error_message = f"Comparison model failed: {error}"
