@@ -146,7 +146,6 @@ def test_load_completed_comparison_rejects_error_and_incomplete_artifacts(tmp_pa
                 "status": "success",
                 "summary": "No material difference.",
                 "regressions": [],
-                "improvements": [],
                 "notable_differences": [],
                 "verdict": "MATCHES_BASELINE",
             }
@@ -154,3 +153,37 @@ def test_load_completed_comparison_rejects_error_and_incomplete_artifacts(tmp_pa
         encoding="utf-8",
     )
     assert load_completed_comparison(comparison_path) is not None
+
+
+def test_load_completed_comparison_ignores_legacy_improvements(tmp_path: Path):
+    comparison_path = tmp_path / "image.jpg.json"
+    comparison = {
+        "filename": "image.jpg",
+        "status": "success",
+        "summary": "Different emphasis.",
+        "regressions": [],
+        "improvements": ["More detailed background"],
+        "notable_differences": [],
+        "verdict": "MINOR_DIFFERENCES",
+    }
+    comparison_path.write_text(json.dumps(comparison), encoding="utf-8")
+
+    loaded = load_completed_comparison(comparison_path)
+
+    assert loaded == {key: value for key, value in comparison.items() if key != "improvements"}
+    assert json.loads(comparison_path.read_text(encoding="utf-8")) == comparison
+
+
+def test_load_completed_comparison_retries_legacy_mixed_verdict(tmp_path: Path):
+    comparison_path = tmp_path / "image.jpg.json"
+    comparison_path.write_text(json.dumps({
+        "filename": "image.jpg",
+        "status": "success",
+        "summary": "Mixed result",
+        "regressions": ["Changed primary action"],
+        "improvements": ["More detailed background"],
+        "notable_differences": [],
+        "verdict": "MIXED",
+    }), encoding="utf-8")
+
+    assert load_completed_comparison(comparison_path) is None

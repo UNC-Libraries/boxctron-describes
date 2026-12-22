@@ -99,7 +99,7 @@ Without the source image, assess differences and their available support, not fa
 Ignore derived statistics and scores. In particular, do not assess or mention risk_score,
 inconsistency_count, transcript_statistics, or full_description_transcript_statistics.
 
-Keep every statement concise and specific. In regressions, improvements, and
+Keep every statement concise and specific. In regressions and
 notable_differences, list only material differences; never list facts that are the same
 in both results.
 For each retained issue, cite the relevant wording or field values accurately and explain
@@ -111,12 +111,11 @@ Field purpose:
   important information, a supported contradiction, or an unsupported material interpretation.
   Apply the reference-context evidence rules; absence from the baseline alone is not a
   regression. State each issue once, only in this field.
-- improvements: material gains over the baseline, not unchanged content or speculative
-  details.
 - notable_differences: material, neutral changes that may help a human compare the
-  outputs but are neither regressions nor improvements, including unresolved conflicts
-  between baseline and reference metadata. Do not repeat an issue already
-  listed in regressions or improvements.
+  outputs but are not established regressions, including context-supported additions,
+  changes in emphasis, and unresolved conflicts between baseline and reference metadata.
+  Describe these changes without judging them as better or worse.
+  Do not repeat an issue already listed in regressions, and do not include ignored minor details.
 
 Classify the generated result relative to the baseline:
 - MATCHES_BASELINE: Equivalent meaning and usefulness; routine wording and optional-detail
@@ -125,7 +124,8 @@ Classify the generated result relative to the baseline:
   in the summary, with no meaningful loss. Do not enumerate ignored details in the arrays.
 - POTENTIAL_REGRESSION: Material negative change supported by the available evidence,
   not merely an addition absent from the baseline or an unresolved metadata conflict.
-- MIXED: Both meaningful gains and potential regressions.
+  Use this verdict even when regressions coexist with other notable changes; do not
+  offset a regression against a perceived benefit.
 - NEEDS_HUMAN_REVIEW: The comparison cannot determine whether a material difference is
   correct, including consequential conflicts between the baseline and reference context.
 

@@ -199,6 +199,8 @@ Optional `context_json/<image filename>.json` files supply reference information
 description generation and baseline comparison; missing files and empty objects are skipped.
 Comparisons distinguish metadata-supported additions from unresolved conflicts with the
 baseline, since neither metadata nor baseline descriptions are guaranteed to be correct.
+Comparisons report `regressions`, neutral `notable_differences`, a summary, and a verdict;
+they do not rank improvements or offset regressions against perceived benefits.
 
 ```bash
 venv/bin/python evaluate_baseline.py --suffix baseline_check
@@ -212,8 +214,10 @@ venv/bin/python evaluate_baseline.py /path/to/fixtures --limit 2 --suffix smoke_
 
 Resume a prior run to retry only failed or missing descriptions and comparisons:
 
-Successful comparisons are reused, so resuming does not re-evaluate them with updated
-prompts or context.
+Successful comparisons are reused, so resuming generally does not re-evaluate them with
+updated prompts or context. Legacy `improvements` fields are excluded from reused comparison
+data without changing the saved files. Legacy `MIXED` verdicts are re-evaluated using the
+saved descriptions, since that verdict is no longer supported.
 
 ```bash
 venv/bin/python evaluate_baseline.py --resume output/20261030092816_smoke_test

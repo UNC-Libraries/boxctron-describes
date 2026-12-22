@@ -115,7 +115,7 @@ class EvaluationService:
 
     @staticmethod
     def _validate_comparison(result: dict[str, Any]) -> None:
-        required_fields = {"summary", "regressions", "improvements", "notable_differences", "verdict"}
+        required_fields = {"summary", "regressions", "notable_differences", "verdict"}
         missing = required_fields - result.keys()
         if missing:
             raise ValueError(f"Missing required fields: {', '.join(sorted(missing))}")
@@ -123,7 +123,6 @@ class EvaluationService:
             "MATCHES_BASELINE",
             "MINOR_DIFFERENCES",
             "POTENTIAL_REGRESSION",
-            "MIXED",
             "NEEDS_HUMAN_REVIEW",
         }:
             raise ValueError("Invalid verdict")
@@ -140,7 +139,6 @@ class EvaluationService:
                     "properties": {
                         "summary": {"type": "string"},
                         "regressions": {"type": "array", "items": {"type": "string"}},
-                        "improvements": {"type": "array", "items": {"type": "string"}},
                         "notable_differences": {"type": "array", "items": {"type": "string"}},
                         "verdict": {
                             "type": "string",
@@ -148,7 +146,6 @@ class EvaluationService:
                                 "MATCHES_BASELINE",
                                 "MINOR_DIFFERENCES",
                                 "POTENTIAL_REGRESSION",
-                                "MIXED",
                                 "NEEDS_HUMAN_REVIEW",
                             ],
                         },
@@ -156,7 +153,6 @@ class EvaluationService:
                     "required": [
                         "summary",
                         "regressions",
-                        "improvements",
                         "notable_differences",
                         "verdict",
                     ],

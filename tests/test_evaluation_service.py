@@ -37,7 +37,6 @@ def test_compare_results_returns_structured_assessment(mock_completion, context)
             {
                 "summary": "The generated description matches the baseline.",
                 "regressions": [],
-                "improvements": [],
                 "notable_differences": [],
                 "verdict": "MATCHES_BASELINE",
             }
@@ -123,3 +122,31 @@ def test_overall_prompt_preserves_evidence_conflicts():
 
     assert "unresolved baseline/metadata conflicts" in prompt
     assert "context-supported additions as hallucinations" in prompt
+
+
+def test_comparison_schema_excludes_improvements_and_mixed_verdict():
+    schema = EvaluationService._comparison_response_format()["json_schema"]["schema"]
+
+    assert "improvements" not in schema["properties"]
+    assert "improvements" not in schema["required"]
+    assert "MIXED" not in schema["properties"]["verdict"]["enum"]
+
+
+def test_validate_comparison_rejects_legacy_mixed_verdict():
+    with pytest.raises(ValueError, match="Invalid verdict"):
+        EvaluationService._validate_comparison({
+            "summary": "Mixed result",
+            "regressions": ["Changed primary action"],
+            "notable_differences": [],
+            "verdict": "MIXED",
+        })
+
+
+def test_comparison_prompt_describes_notable_changes_without_ranking_gains():
+    service = EvaluationService(build_settings())
+
+    assert "improvements" not in service.comparison_prompt
+    assert "MIXED" not in service.comparison_prompt
+    assert "without judging them as better or worse" in service.comparison_prompt
+    assert "do not\n  offset a regression against a perceived benefit" in service.comparison_prompt
+    assert "without treating them as improvements" in service.overall_prompt

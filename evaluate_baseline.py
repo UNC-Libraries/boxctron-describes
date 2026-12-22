@@ -121,14 +121,13 @@ def load_json(path: Path) -> dict | None:
 
 
 def load_completed_comparison(comparison_path: Path) -> dict | None:
-    """Return a successful comparison artifact, if one is available."""
+    """Reuse successful artifacts, excluding legacy fields and retrying MIXED verdicts."""
     comparison = load_json(comparison_path)
     required_fields = {
         "filename",
         "status",
         "summary",
         "regressions",
-        "improvements",
         "notable_differences",
         "verdict",
     }
@@ -136,8 +135,10 @@ def load_completed_comparison(comparison_path: Path) -> dict | None:
         comparison
         and comparison.get("status") == "success"
         and required_fields.issubset(comparison)
+        and comparison["verdict"] != "MIXED"
     ):
-        return comparison
+        # Legacy improvements are not part of the current assessment or aggregate input.
+        return {key: value for key, value in comparison.items() if key != "improvements"}
     return None
 
 
