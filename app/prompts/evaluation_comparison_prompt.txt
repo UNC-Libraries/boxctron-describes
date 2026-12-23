@@ -118,10 +118,9 @@ Field purpose:
   Do not repeat an issue already listed in regressions, and do not include ignored minor details.
 
 Classify the generated result relative to the baseline:
-- MATCHES_BASELINE: Equivalent meaning and usefulness; routine wording and optional-detail
-  differences do not prevent this verdict.
-- MINOR_DIFFERENCES: A small, non-material change in emphasis or specificity worth noting
-  in the summary, with no meaningful loss. Do not enumerate ignored details in the arrays.
+- MATCHES_BASELINE: No meaningful regression in meaning or usefulness. Routine wording
+  and optional-detail differences do not prevent this verdict. Material neutral changes
+  may be recorded in notable_differences alongside this verdict.
 - POTENTIAL_REGRESSION: Material negative change supported by the available evidence,
   not merely an addition absent from the baseline or an unresolved metadata conflict.
   Use this verdict even when regressions coexist with other notable changes; do not

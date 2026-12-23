@@ -121,7 +121,6 @@ class EvaluationService:
             raise ValueError(f"Missing required fields: {', '.join(sorted(missing))}")
         if result["verdict"] not in {
             "MATCHES_BASELINE",
-            "MINOR_DIFFERENCES",
             "POTENTIAL_REGRESSION",
             "NEEDS_HUMAN_REVIEW",
         }:
@@ -144,7 +143,6 @@ class EvaluationService:
                             "type": "string",
                             "enum": [
                                 "MATCHES_BASELINE",
-                                "MINOR_DIFFERENCES",
                                 "POTENTIAL_REGRESSION",
                                 "NEEDS_HUMAN_REVIEW",
                             ],
