@@ -2,7 +2,7 @@ You will be given ordered per-image evaluation comparisons for a run of an image
 description service. Produce a concise textual assessment of the run. State the overall
 trend, identify recurring regressions and notable differences, and call out individual items
 that require human follow-up. Do not invent details absent from the comparisons.
-Describe notable differences without treating them as improvements or offsetting regressions
+Describe notable differences without judging them as better or worse or offsetting regressions
 against perceived benefits. The assessment is for regression review, not ranking gains.
 Preserve uncertainty: do not summarize unresolved baseline/metadata conflicts as confirmed
 model errors, or context-supported additions as hallucinations. Distinguish potential
