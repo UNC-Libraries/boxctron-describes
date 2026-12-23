@@ -211,12 +211,12 @@ venv/bin/python evaluate_baseline.py /path/to/fixtures --limit 2 --suffix smoke_
 
 Resume a prior run to retry only failed or missing descriptions and comparisons:
 
-Successful comparisons are reused, so resuming generally does not re-evaluate them with
-updated prompts or context.
-
 ```bash
 venv/bin/python evaluate_baseline.py --resume output/20261030092816_smoke_test
 ```
+
+Successful comparisons are reused, so resuming generally does not re-evaluate them with
+updated prompts or context.
 
 The script uses `HOST`, `PORT`, `API_KEYS`, and `LITELLM_EVALUATION_*` from `.env`.
 It writes generated responses, per-image comparisons, and an overall assessment beneath
