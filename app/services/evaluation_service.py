@@ -114,12 +114,27 @@ class EvaluationService:
         return response.choices[0].message.content
 
     @staticmethod
-    def _validate_comparison(result: dict[str, Any]) -> None:
+    def _validate_comparison(result: Any) -> None:
+        if not isinstance(result, dict):
+            raise ValueError("Comparison must be an object")
+
         required_fields = {"summary", "regressions", "notable_differences", "verdict"}
         missing = required_fields - result.keys()
         if missing:
             raise ValueError(f"Missing required fields: {', '.join(sorted(missing))}")
-        if result["verdict"] not in {
+        extra = result.keys() - required_fields
+        if extra:
+            raise ValueError(f"Unexpected fields: {', '.join(sorted(extra))}")
+
+        if not isinstance(result["summary"], str):
+            raise ValueError("summary must be a string")
+        for field in ("regressions", "notable_differences"):
+            if not isinstance(result[field], list) or not all(
+                isinstance(item, str) for item in result[field]
+            ):
+                raise ValueError(f"{field} must be an array of strings")
+
+        if not isinstance(result["verdict"], str) or result["verdict"] not in {
             "MATCHES_BASELINE",
             "POTENTIAL_REGRESSION",
             "NEEDS_HUMAN_REVIEW",

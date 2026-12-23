@@ -29,6 +29,103 @@ def mock_response(content: str) -> Mock:
     return response
 
 
+def valid_comparison() -> dict:
+    return {
+        "summary": "The generated description matches the baseline.",
+        "regressions": [],
+        "notable_differences": [],
+        "verdict": "MATCHES_BASELINE",
+    }
+
+
+@pytest.mark.parametrize("result", [None, [], "not an object", 1, True])
+def test_validate_comparison_rejects_non_objects(result):
+    with pytest.raises(ValueError, match="must be an object"):
+        EvaluationService._validate_comparison(result)
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("summary", None),
+        ("summary", 1),
+        ("summary", []),
+        ("regressions", None),
+        ("regressions", "not an array"),
+        ("regressions", {}),
+        ("regressions", [1]),
+        ("regressions", ["valid", None]),
+        ("notable_differences", None),
+        ("notable_differences", "not an array"),
+        ("notable_differences", {}),
+        ("notable_differences", [False]),
+        ("verdict", None),
+        ("verdict", []),
+        ("verdict", {}),
+        ("verdict", 1),
+        ("verdict", "UNKNOWN"),
+    ],
+)
+def test_validate_comparison_rejects_invalid_fields(field, value):
+    result = {**valid_comparison(), field: value}
+
+    with pytest.raises(ValueError):
+        EvaluationService._validate_comparison(result)
+
+
+@pytest.mark.parametrize("field", ["summary", "regressions", "notable_differences", "verdict"])
+def test_validate_comparison_rejects_missing_fields(field):
+    result = valid_comparison()
+    del result[field]
+
+    with pytest.raises(ValueError, match=f"Missing required fields: {field}"):
+        EvaluationService._validate_comparison(result)
+
+
+def test_validate_comparison_rejects_extra_fields():
+    with pytest.raises(ValueError, match="Unexpected fields: extra"):
+        EvaluationService._validate_comparison({**valid_comparison(), "extra": "unexpected"})
+
+
+@pytest.mark.parametrize("verdict", ["MATCHES_BASELINE", "POTENTIAL_REGRESSION", "NEEDS_HUMAN_REVIEW"])
+def test_validate_comparison_accepts_schema_valid_results(verdict):
+    EvaluationService._validate_comparison({
+        **valid_comparison(),
+        "regressions": ["A material regression."],
+        "notable_differences": ["A neutral difference."],
+        "verdict": verdict,
+    })
+
+
+@pytest.mark.parametrize(
+    "invalid_result",
+    [None, [], {**valid_comparison(), "summary": None}, {**valid_comparison(), "verdict": []}],
+)
+@patch("app.services.evaluation_service.completion")
+def test_compare_results_retries_invalid_comparisons(mock_completion, invalid_result):
+    expected = valid_comparison()
+    mock_completion.side_effect = [
+        mock_response(json.dumps(invalid_result)),
+        mock_response(json.dumps(expected)),
+    ]
+
+    result = EvaluationService(build_settings()).compare_results({}, {})
+
+    assert result == expected
+    assert mock_completion.call_count == 2
+
+
+@patch("app.services.evaluation_service.completion")
+def test_compare_results_raises_value_error_after_invalid_comparison_retries(mock_completion):
+    mock_completion.return_value = mock_response("[]")
+    service = EvaluationService(build_settings())
+
+    with pytest.raises(ValueError, match="must be an object"):
+        service.compare_results({}, {})
+
+    assert mock_completion.call_count == service._MAX_PARSE_RETRIES
+
+
 @pytest.mark.parametrize("context", [None, "", "Reference information\n---\nwork:\n  title: Little Carl\n"])
 @patch("app.services.evaluation_service.completion")
 def test_compare_results_returns_structured_assessment(mock_completion, context):
