@@ -236,7 +236,8 @@ def main() -> int:
             # Use the previously successfully generated output if resuming and available
             content = load_json(output_path) if args.resume else None
             try:
-                get_comparable_result(content) if content else None
+                if content is not None:
+                    get_comparable_result(content)
             except ValueError:
                 content = None
 

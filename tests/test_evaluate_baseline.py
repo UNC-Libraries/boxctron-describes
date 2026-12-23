@@ -153,3 +153,56 @@ def test_load_completed_comparison_rejects_error_and_incomplete_artifacts(tmp_pa
         encoding="utf-8",
     )
     assert load_completed_comparison(comparison_path) is not None
+
+
+def test_resume_retries_empty_error_response(tmp_path: Path, monkeypatch):
+    fixtures = tmp_path / "fixtures"
+    images = fixtures / "images"
+    baselines = fixtures / "baseline_json"
+    images.mkdir(parents=True)
+    baselines.mkdir()
+    (images / "image.jpg").write_bytes(b"image")
+    response = {"result": {
+        "full_description": "Description",
+        "alt_text": "Alt text",
+        "transcript": "",
+        "safety_assessment": {},
+    }}
+    (baselines / "image.jpg.json").write_text(json.dumps(response), encoding="utf-8")
+    output = tmp_path / "output"
+    comparisons = output / "comparisons"
+    comparisons.mkdir(parents=True)
+    (output / "image.jpg.json").write_text("{}", encoding="utf-8")
+    (comparisons / "image.jpg.json").write_text(json.dumps({
+        "filename": "image.jpg", "status": "error", "error": "API returned HTTP 503",
+    }), encoding="utf-8")
+
+    monkeypatch.setattr(evaluate_baseline, "parse_args", lambda: SimpleNamespace(
+        fixtures_project=fixtures, resume=output, suffix=None, limit=None,
+    ))
+    monkeypatch.setattr(evaluate_baseline, "dotenv_values", lambda _: {
+        "HOST": "localhost", "PORT": "8000", "API_KEYS": "test-key",
+    })
+    monkeypatch.setattr(evaluate_baseline, "Settings", MagicMock())
+    monkeypatch.setattr(evaluate_baseline, "configure_litellm", lambda _: None)
+    evaluator = MagicMock()
+    evaluator.compare_results.return_value = {
+        "summary": "Matches", "regressions": [], "notable_differences": [],
+        "verdict": "MATCHES_BASELINE",
+    }
+    evaluator.generate_overall_assessment.return_value = "Matches"
+    monkeypatch.setattr(evaluate_baseline, "EvaluationService", lambda _: evaluator)
+    uploads = []
+
+    def handle_request(request):
+        uploads.append(request)
+        return httpx.Response(200, json=response)
+
+    client = httpx.Client(transport=httpx.MockTransport(handle_request))
+    monkeypatch.setattr(evaluate_baseline.httpx, "Client", lambda **_: client)
+    assert evaluate_baseline.main() == 0
+
+    assert len(uploads) == 1
+    assert uploads[0].method == "POST"
+    assert json.loads((output / "image.jpg.json").read_text()) == response
+    assert json.loads((comparisons / "image.jpg.json").read_text())["status"] == "success"
